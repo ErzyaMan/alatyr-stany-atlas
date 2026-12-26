@@ -590,10 +590,13 @@ button:disabled {
   fill-opacity: calc(0.44 * var(--stany-inv-zoom, 1));
 }
 
+/* The zoom is a CSS scale() on the map viewport, which scales even strokes with
+   vector-effect: non-scaling-stroke. Multiplying by the inverse zoom keeps
+   every stroke at the same on-screen thickness at any zoom. */
 .stany-border {
   fill: none;
   vector-effect: non-scaling-stroke;
-  stroke-width: 1.5px;
+  stroke-width: calc(1.5px * var(--stany-inv-zoom, 1));
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.55;
@@ -601,7 +604,7 @@ button:disabled {
 }
 
 .stany-border.is-selected {
-  stroke-width: 2.4px;
+  stroke-width: calc(2.4px * var(--stany-inv-zoom, 1));
   opacity: 1;
 }
 
@@ -833,8 +836,8 @@ button:disabled {
 .stany-boundary__line {
   fill: none;
   stroke: #8a2f6b;
-  stroke-width: 2px;
-  stroke-dasharray: 7 4;
+  stroke-width: calc(2px * var(--stany-inv-zoom, 1));
+  stroke-dasharray: calc(7px * var(--stany-inv-zoom, 1)) calc(4px * var(--stany-inv-zoom, 1));
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
   pointer-events: none;
@@ -844,7 +847,7 @@ button:disabled {
 .stany-boundary__hit {
   fill: none;
   stroke: transparent;
-  stroke-width: 24px;
+  stroke-width: calc(24px * var(--stany-inv-zoom, 1));
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -859,7 +862,7 @@ button:disabled {
 
 .stany-boundary-group:hover .stany-boundary__line,
 .stany-boundary-group.is-selected .stany-boundary__line {
-  stroke-width: 3px;
+  stroke-width: calc(3px * var(--stany-inv-zoom, 1));
 }
 
 .stany-boundary-group:focus-visible {
@@ -871,7 +874,7 @@ button:disabled {
 }
 
 .stany-boundary-group:focus-visible .stany-boundary__line {
-  stroke-width: 4px;
+  stroke-width: calc(4px * var(--stany-inv-zoom, 1));
 }
 
 .stany-panel {
