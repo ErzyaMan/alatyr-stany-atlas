@@ -27,6 +27,32 @@ export interface MapLayer {
 const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 const TOPO_SUBDOMAINS = ['a', 'b', 'c'] as const;
 
+/**
+ * Quiet period (ms) after the last pan or zoom before tiles for the new view
+ * are requested. Rapid clicks, wheel steps and drags skip intermediate tile
+ * zooms, which keeps OSM and the rate-limited Yandex Tiles API from flooding.
+ */
+export const TILE_SETTLE_MS = 240;
+
+/**
+ * Pauses (ms) before retrying a tile that failed to load. A burst of fresh
+ * tiles can exceed the free Yandex Tiles API rate and come back as HTTP 429,
+ * which the browser only reports as an image error; a tile gets this many
+ * retries after short pauses before it is treated as unavailable.
+ */
+export const TILE_RETRY_DELAYS_MS = [600, 1500] as const;
+
+/**
+ * Tile URL for a retry attempt. Later attempts add a marker so a rate-limited
+ * or failed response cannot be answered from the browser's HTTP cache.
+ */
+export function retryTileUrl(url: string, attempt: number): string {
+  if (!(attempt > 0)) {
+    return url;
+  }
+  return `${url}${url.includes('?') ? '&' : '?'}_retry=${attempt}`;
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

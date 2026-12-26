@@ -574,18 +574,20 @@ button:disabled {
   box-shadow: 0 1px 3px rgba(36, 33, 28, 0.16);
 }
 
+/* The colour wash fades as the sheet zooms in (inverse of zoom), so up close
+   the street tiles stay readable while the non-scaling borders still show. */
 .stany-cell {
-  fill-opacity: 0.24;
+  fill-opacity: calc(0.24 * var(--stany-inv-zoom, 1));
   cursor: pointer;
   transition: fill-opacity 0.16s ease;
 }
 
 .stany-cell:hover {
-  fill-opacity: 0.34;
+  fill-opacity: calc(0.34 * var(--stany-inv-zoom, 1));
 }
 
 .stany-cell.is-selected {
-  fill-opacity: 0.44;
+  fill-opacity: calc(0.44 * var(--stany-inv-zoom, 1));
 }
 
 .stany-border {
@@ -822,7 +824,7 @@ button:disabled {
 
 .stany-boundary__fill {
   fill: #8a2f6b;
-  fill-opacity: 0.12;
+  fill-opacity: calc(0.12 * var(--stany-inv-zoom, 1));
   stroke: none;
   pointer-events: none;
   transition: fill-opacity 0.16s ease;
@@ -852,7 +854,7 @@ button:disabled {
 
 .stany-boundary-group:hover .stany-boundary__fill,
 .stany-boundary-group.is-selected .stany-boundary__fill {
-  fill-opacity: 0.22;
+  fill-opacity: calc(0.22 * var(--stany-inv-zoom, 1));
 }
 
 .stany-boundary-group:hover .stany-boundary__line,
@@ -865,7 +867,7 @@ button:disabled {
 }
 
 .stany-boundary-group:focus-visible .stany-boundary__fill {
-  fill-opacity: 0.24;
+  fill-opacity: calc(0.24 * var(--stany-inv-zoom, 1));
 }
 
 .stany-boundary-group:focus-visible .stany-boundary__line {

@@ -21,9 +21,13 @@ export interface MapBounds {
 }
 
 export const MAP_ZOOM_MIN = 1;
-export const MAP_ZOOM_MAX = 5;
-export const MAP_ZOOM_STEP = 1.5;
-export const MAP_WHEEL_SENSITIVITY = 0.0015;
+/**
+ * Deep enough for street-level tiles on every layer: on a 390 px phone sheet
+ * OSM reaches z19 around 1940×, on a 1366 px desktop sheet around 1020×.
+ */
+export const MAP_ZOOM_MAX = 2048;
+export const MAP_ZOOM_STEP = 2;
+export const MAP_WHEEL_SENSITIVITY = 0.003;
 
 export const MAP_VIEW_IDENTITY: MapView = { zoom: 1, x: 0, y: 0 };
 
@@ -169,6 +173,16 @@ export function wheelZoomFactor(deltaY: number): number {
 /** CSS transform string for the map sheet layer; it scales around its centre. */
 export function mapTransform(view: MapView): string {
   return `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.zoom})`;
+}
+
+/**
+ * Caption for the zoom reset button: percent up to 999%, then a compact
+ * multiplier (`×10` … `×2048`) so the label still fits the 40 px button.
+ */
+export function formatZoomLabel(zoom: number): string {
+  const value = Number.isFinite(zoom) && zoom > 0 ? zoom : MAP_ZOOM_MIN;
+  const percent = Math.round(value * 100);
+  return percent < 1000 ? `${percent}%` : `×${Math.round(value)}`;
 }
 
 /**

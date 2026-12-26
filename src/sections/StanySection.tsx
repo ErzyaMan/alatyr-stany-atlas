@@ -11,10 +11,14 @@ import {
 import type { StanyBoundary, StanyData, StanySettlement, StanyVillage } from '../types';
 import { loadStanyData } from '../lib/data';
 import {
+  TILE_RETRY_DELAYS_MS,
+  TILE_SETTLE_MS,
   availableMapLayers,
+  retryTileUrl,
   visibleTiles,
   yandexMapsLink,
   type MapLayerId,
+  type VisibleTile,
 } from '../lib/mapLayers';
 import {
   MAP_VIEW_IDENTITY,
@@ -24,6 +28,7 @@ import {
   centerOnContent,
   clampView,
   fitMap,
+  formatZoomLabel,
   framePointOnSheet,
   mapTransform,
   panBy,
@@ -143,6 +148,10 @@ export function StanySection() {
   const [layerId, setLayerId] = useState<MapLayerId>('osm');
   const activeLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
   const [failedTiles, setFailedTiles] = useState<ReadonlySet<string>>(() => new Set());
+  const [tileAttempts, setTileAttempts] = useState<Readonly<Record<string, number>>>({});
+  const [tiles, setTiles] = useState<VisibleTile[]>([]);
+  const retryTimersRef = useRef<Map<string, number>>(new Map());
+  const tilesLayerRef = useRef<MapLayerId | null>(null);
   const viewRef = useRef<MapView>(MAP_VIEW_IDENTITY);
   const pointersRef = useRef<Map<number, MapPointer>>(new Map());
   const gestureRef = useRef<MapGesture | null>(null);
@@ -151,6 +160,16 @@ export function StanySection() {
   const panelRef = useRef<HTMLElement | null>(null);
   const layersRef = useRef<HTMLDivElement | null>(null);
   viewRef.current = view;
+
+  useEffect(() => {
+    const timers = retryTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -437,16 +456,42 @@ export function StanySection() {
 
   const resetMapView = () => setView(MAP_VIEW_IDENTITY);
 
+  const clearTileRetries = () => {
+    for (const timer of retryTimersRef.current.values()) {
+      window.clearTimeout(timer);
+    }
+    retryTimersRef.current.clear();
+  };
+
   const chooseLayer = (nextId: MapLayerId) => {
     setLayersOpen(false);
     if (nextId === layerId) {
       return;
     }
+    clearTileRetries();
     setLayerId(nextId);
     setFailedTiles(new Set());
+    setTileAttempts({});
   };
 
-  const onTileError = (key: string) => {
+  // A failed tile gets a few delayed retries (a burst can hit the provider's
+  // rate limit, e.g. HTTP 429 from the free Yandex Tiles API) before the key
+  // is marked failed and the saved OSM snapshot is declared the fallback.
+  const onTileError = (key: string, attempt: number) => {
+    if (retryTimersRef.current.has(key)) {
+      return;
+    }
+    if (attempt < TILE_RETRY_DELAYS_MS.length) {
+      const timer = window.setTimeout(() => {
+        retryTimersRef.current.delete(key);
+        setTileAttempts((previous) => ({
+          ...previous,
+          [key]: Math.max(previous[key] ?? 0, attempt + 1),
+        }));
+      }, TILE_RETRY_DELAYS_MS[attempt]);
+      retryTimersRef.current.set(key, timer);
+      return;
+    }
     setFailedTiles((previous) => {
       if (previous.has(key)) {
         return previous;
@@ -723,8 +768,11 @@ export function StanySection() {
 
   // Only tiles that intersect the visible part of the sheet are requested. The
   // tile zoom follows the on-screen sheet width, view zoom, browser pinch zoom
-  // and DPR, so labels stay crisp instead of being upscaled from z11.
-  const tiles = useMemo(() => {
+  // and DPR, so labels stay crisp instead of being upscaled from z11. View
+  // changes settle for TILE_SETTLE_MS first, so rapid clicks, wheel steps and
+  // drags skip intermediate tile zooms instead of requesting every level; the
+  // first view and a layer switch load tiles right away.
+  useEffect(() => {
     if (
       backdrop === null ||
       !(bounds.frameWidth > 0) ||
@@ -732,21 +780,33 @@ export function StanySection() {
       !(bounds.contentWidth > 0) ||
       !(bounds.contentHeight > 0)
     ) {
-      return [];
+      setTiles([]);
+      return undefined;
     }
-    return visibleTiles({
-      backdrop,
-      layer: activeLayer,
-      frameWidth: bounds.frameWidth,
-      frameHeight: bounds.frameHeight,
-      sheetWidth: bounds.contentWidth,
-      sheetHeight: bounds.contentHeight,
-      zoom: view.zoom,
-      offsetX: view.x,
-      offsetY: view.y,
-      pageZoom,
-      pixelRatio,
-    });
+    const compute = () => {
+      setTiles(
+        visibleTiles({
+          backdrop,
+          layer: activeLayer,
+          frameWidth: bounds.frameWidth,
+          frameHeight: bounds.frameHeight,
+          sheetWidth: bounds.contentWidth,
+          sheetHeight: bounds.contentHeight,
+          zoom: view.zoom,
+          offsetX: view.x,
+          offsetY: view.y,
+          pageZoom,
+          pixelRatio,
+        }),
+      );
+    };
+    if (tilesLayerRef.current !== activeLayer.id) {
+      tilesLayerRef.current = activeLayer.id;
+      compute();
+      return undefined;
+    }
+    const timer = window.setTimeout(compute, TILE_SETTLE_MS);
+    return () => window.clearTimeout(timer);
   }, [backdrop, activeLayer, bounds, view.zoom, view.x, view.y, pageZoom, pixelRatio]);
 
   const placed = useMemo(() => {
@@ -848,7 +908,7 @@ export function StanySection() {
   const visibleBoundaries = revision.id === 'r1624' && showBoundaries ? boundaries : [];
   const selectedBoundary =
     visibleBoundaries.find((boundary) => boundary.id === selectedBoundaryId) ?? null;
-  const zoomPercent = Math.round(view.zoom * 100);
+  const zoomLabel = formatZoomLabel(view.zoom);
   const failedVisible = tiles.reduce(
     (count, tile) => count + (failedTiles.has(tile.key) ? 1 : 0),
     0,
@@ -956,12 +1016,16 @@ export function StanySection() {
                     />
                     {tiles.length > 0 && (
                       <div className="stany-map__tiles">
-                        {tiles.map((tile) =>
-                          failedTiles.has(tile.key) ? null : (
+                        {tiles.map((tile) => {
+                          if (failedTiles.has(tile.key)) {
+                            return null;
+                          }
+                          const attempt = tileAttempts[tile.key] ?? 0;
+                          return (
                             <img
-                              key={tile.key}
+                              key={`${tile.key}#${attempt}`}
                               className="stany-map__tile"
-                              src={tile.url}
+                              src={retryTileUrl(tile.url, attempt)}
                               alt=""
                               draggable={false}
                               decoding="async"
@@ -972,10 +1036,10 @@ export function StanySection() {
                                 height: `${tile.height}%`,
                               }}
                               onLoad={(event) => event.currentTarget.classList.add('is-loaded')}
-                              onError={() => onTileError(tile.key)}
+                              onError={() => onTileError(tile.key, attempt)}
                             />
-                          ),
-                        )}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1257,10 +1321,10 @@ export function StanySection() {
                     type="button"
                     className="stany-map-controls__btn stany-map-controls__reset"
                     onClick={resetMapView}
-                    aria-label={`Сбросить масштаб, ${zoomPercent}%`}
+                    aria-label={`Сбросить масштаб, ${zoomLabel}`}
                     title="Сбросить масштаб"
                   >
-                    <span aria-hidden="true">{zoomPercent}%</span>
+                    <span aria-hidden="true">{zoomLabel}</span>
                   </button>
                   <button
                     type="button"

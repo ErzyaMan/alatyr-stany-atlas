@@ -3,9 +3,11 @@ import {
   MAP_VIEW_IDENTITY,
   MAP_ZOOM_MAX,
   MAP_ZOOM_MIN,
+  MAP_ZOOM_STEP,
   centerOnContent,
   clampView,
   fitMap,
+  formatZoomLabel,
   framePointOnSheet,
   mapTransform,
   panBy,
@@ -50,7 +52,7 @@ describe('mapView', () => {
   });
 
   it('clamps zoom to the allowed range and centres the sheet at zoom 1', () => {
-    expect(clampView({ zoom: 99, x: 0, y: 0 }, LANDSCAPE).zoom).toBe(MAP_ZOOM_MAX);
+    expect(clampView({ zoom: 1e6, x: 0, y: 0 }, LANDSCAPE).zoom).toBe(MAP_ZOOM_MAX);
     expect(clampView({ zoom: -2, x: 0, y: 0 }, LANDSCAPE).zoom).toBe(MAP_ZOOM_MIN);
     expect(clampView({ zoom: 1, x: -50, y: 30 }, LANDSCAPE)).toEqual({ zoom: 1, x: 0, y: 0 });
     expect(clampView({ zoom: 0.2, x: -10, y: -10 }, LANDSCAPE)).toEqual({ zoom: 1, x: 0, y: 0 });
@@ -128,12 +130,47 @@ describe('mapView', () => {
     expect(offCentre.y).toBeLessThanOrEqual((LANDSCAPE.contentHeight * 1.5 - 905) / 2);
   });
 
-  it('zooming out back to 1 returns to the centred identity bounds', () => {
+  it('zooms out back to 1 returns to the centred identity bounds', () => {
     const zoomed = zoomAt(MAP_VIEW_IDENTITY, 3, 123, 234, LANDSCAPE);
     const out = zoomAt(zoomed, 1 / 3, 200, 250, LANDSCAPE);
     expect(out.zoom).toBe(1);
     expect(Math.abs(out.x)).toBeLessThan(1e-9);
     expect(Math.abs(out.y)).toBeLessThan(1e-9);
+  });
+
+  it('zooms in far enough for street-level tiles and stops at the cap', () => {
+    let view = MAP_VIEW_IDENTITY;
+    for (let i = 0; i < 11; i += 1) {
+      view = zoomAt(view, MAP_ZOOM_STEP, 683, 452.5, LANDSCAPE);
+    }
+    expect(view.zoom).toBe(2048);
+    expect(zoomAt(view, MAP_ZOOM_STEP, 683, 452.5, LANDSCAPE).zoom).toBe(MAP_ZOOM_MAX);
+    expect(clampView({ zoom: 1e6, x: 1e9, y: -1e9 }, LANDSCAPE).zoom).toBe(MAP_ZOOM_MAX);
+
+    // Deep zoom still anchors the sheet point under the cursor.
+    const deep = { zoom: 512, x: -120000, y: 80000 };
+    const px = 420;
+    const py = 260;
+    const next = zoomAt(deep, 2, px, py, LANDSCAPE);
+    expect(next.zoom).toBe(1024);
+    const halfW = LANDSCAPE.contentWidth / 2;
+    const halfH = LANDSCAPE.contentHeight / 2;
+    const contentX = halfW + (px - LANDSCAPE.frameWidth / 2 - deep.x) / deep.zoom;
+    const contentY = halfH + (py - LANDSCAPE.frameHeight / 2 - deep.y) / deep.zoom;
+    expect(LANDSCAPE.frameWidth / 2 + next.x + (contentX - halfW) * next.zoom).toBeCloseTo(px, 3);
+    expect(LANDSCAPE.frameHeight / 2 + next.y + (contentY - halfH) * next.zoom).toBeCloseTo(py, 3);
+  });
+
+  it('formats the zoom caption as percent or a compact multiplier', () => {
+    expect(formatZoomLabel(1)).toBe('100%');
+    expect(formatZoomLabel(1.5)).toBe('150%');
+    expect(formatZoomLabel(5)).toBe('500%');
+    expect(formatZoomLabel(9.99)).toBe('999%');
+    expect(formatZoomLabel(10)).toBe('×10');
+    expect(formatZoomLabel(20.5)).toBe('×21');
+    expect(formatZoomLabel(2048)).toBe('×2048');
+    expect(formatZoomLabel(Number.NaN)).toBe('100%');
+    expect(formatZoomLabel(-4)).toBe('100%');
   });
 
   it('zooming into the empty margin is clamped to the sheet edge', () => {

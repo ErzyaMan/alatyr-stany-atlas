@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { StanyBackdrop } from '../types';
 import {
+  TILE_RETRY_DELAYS_MS,
+  TILE_SETTLE_MS,
   availableMapLayers,
   canvasPointToLonLat,
   pickTileZoom,
+  retryTileUrl,
   visibleTiles,
   yandexMapsLink,
 } from './mapLayers';
@@ -81,6 +84,31 @@ describe('mapLayers', () => {
     expect(pickTileZoom(BACKDROP, osm, sheet, 1, 1, 2)).toBe(10);
     expect(pickTileZoom(BACKDROP, osm, sheet, 1.5, 1.25, 1.25)).toBe(10);
     expect(pickTileZoom(BACKDROP, osm, sheet, 1, Number.NaN, 0)).toBe(9);
+  });
+
+  it('reaches street-level tiles at the maximum zoom', () => {
+    const sheet = DESKTOP_SHEET.width;
+    expect(pickTileZoom(BACKDROP, layer('osm'), sheet, 2048)).toBe(19);
+    expect(pickTileZoom(BACKDROP, layer('osm'), 390, 2048)).toBe(19);
+    expect(pickTileZoom(BACKDROP, layer('yandex', 'key'), sheet, 2048)).toBe(20);
+    const tiles = visibleTiles({
+      backdrop: BACKDROP,
+      layer: layer('osm'),
+      frameWidth: DESKTOP_FRAME.width,
+      frameHeight: DESKTOP_FRAME.height,
+      sheetWidth: sheet,
+      sheetHeight: DESKTOP_SHEET.height,
+      zoom: 2048,
+    });
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(tiles.length).toBeLessThan(64);
+    expect(tiles.every((tile) => tile.z === 19)).toBe(true);
+    for (const tile of tiles) {
+      expect(tile.left + tile.width).toBeGreaterThan(0);
+      expect(tile.left).toBeLessThan(100);
+      expect(tile.top + tile.height).toBeGreaterThan(0);
+      expect(tile.top).toBeLessThan(100);
+    }
   });
 
   it('covers the overview sheet with a small mosaic of the saved extent', () => {
@@ -264,5 +292,20 @@ describe('mapLayers', () => {
     );
     expect(expectedPoint.lon).toBeGreaterThan(46.23);
     expect(expectedPoint.lat).toBeLessThan(54.88);
+  });
+
+  it('retries rate-limited tiles with a cache-busting marker after a settle delay', () => {
+    expect(TILE_SETTLE_MS).toBeGreaterThanOrEqual(200);
+    expect(TILE_SETTLE_MS).toBeLessThanOrEqual(400);
+    expect(TILE_RETRY_DELAYS_MS.length).toBeGreaterThanOrEqual(2);
+    expect([...TILE_RETRY_DELAYS_MS]).toEqual([...TILE_RETRY_DELAYS_MS].sort((a, b) => a - b));
+    const osmUrl = 'https://tile.openstreetmap.org/19/123/456.png';
+    expect(retryTileUrl(osmUrl, 0)).toBe(osmUrl);
+    expect(retryTileUrl(osmUrl, 1)).toBe(`${osmUrl}?_retry=1`);
+    expect(retryTileUrl(osmUrl, 2)).toBe(`${osmUrl}?_retry=2`);
+    const yandex = layer('yandex', 'key');
+    const yandexUrl = yandex.tileUrl(10, 20, 5);
+    expect(retryTileUrl(yandexUrl, 0)).toBe(yandexUrl);
+    expect(retryTileUrl(yandexUrl, 2)).toBe(`${yandexUrl}&_retry=2`);
   });
 });
