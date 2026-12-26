@@ -190,6 +190,67 @@ button:disabled {
   box-shadow: var(--shadow-soft);
 }
 
+.stany-map-layers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 8px;
+  padding: 0 2px;
+}
+
+.stany-map-layers__label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stany-map-layers__options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.stany-map-layers__btn {
+  min-height: 30px;
+  padding: 3px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.stany-map-layers__btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+}
+
+.stany-map-layers__btn.is-selected {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fffdf9;
+}
+
+.stany-map-layers__status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--error);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.stany-map-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
 .stany-map {
   position: relative;
   width: 100%;
@@ -224,7 +285,45 @@ button:disabled {
      at the initial scale and the zoomed map stays blurry. */
 }
 
+.stany-map__basemap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.stany-map__fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stany-map__tiles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stany-map__tile {
+  position: absolute;
+  display: block;
+  max-width: none;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.18s ease;
+}
+
+.stany-map__tile.is-loaded {
+  opacity: 1;
+}
+
 .stany-map__svg {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -234,6 +333,7 @@ button:disabled {
 .stany-regions {
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
 }
 
@@ -259,14 +359,62 @@ button:disabled {
   right: 8px;
   top: 8px;
   z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 6px;
+  max-width: calc(100% - 16px);
   padding: 2px 7px;
   border-radius: 6px;
   background: rgba(255, 253, 249, 0.9);
   color: var(--text);
   font-size: 11.5px;
   line-height: 1.35;
-  pointer-events: none;
+  text-align: right;
   box-shadow: 0 1px 3px rgba(36, 33, 28, 0.14);
+}
+
+.stany-attribution a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.stany-attribution a:hover {
+  color: var(--accent);
+}
+
+.stany-attribution__open {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stany-yandex-logo {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 4;
+  display: block;
+  width: 88px;
+  height: 48px;
+  line-height: 0;
+  text-decoration: none;
+}
+
+.stany-yandex-logo img {
+  display: block;
+  width: 88px;
+  height: 48px;
+}
+
+.stany-yandex-logo:hover img {
+  opacity: 0.86;
+}
+
+.stany-attribution--yandex {
+  top: 50px;
 }
 
 .stany-map-controls {
@@ -1186,7 +1334,9 @@ button:disabled {
   .stany-village,
   .stany-card__part,
   .stany-card__record,
-  .stany-map-controls__btn {
+  .stany-map-controls__btn,
+  .stany-map-layers__btn,
+  .stany-map__tile {
     transition: none;
   }
 }

@@ -11,6 +11,12 @@ import {
 import type { StanyBoundary, StanyData, StanySettlement, StanyVillage } from '../types';
 import { loadStanyData } from '../lib/data';
 import {
+  availableMapLayers,
+  visibleTiles,
+  yandexMapsLink,
+  type MapLayerId,
+} from '../lib/mapLayers';
+import {
   MAP_VIEW_IDENTITY,
   MAP_ZOOM_MAX,
   MAP_ZOOM_MIN,
@@ -78,8 +84,12 @@ const DOT_RADIUS_SELECTED_PX = 5.2;
 /** Invisible click target around a map dot, in CSS pixels. */
 const DOT_HIT_RADIUS_PX = 11;
 const HALO_RADIUS_PX = 11.5;
-/** The OSM backdrop is faded a little so the stan fills stay readable. */
+/** The saved OSM backdrop and live tiles are faded a little so the stan fills stay readable. */
 const BACKDROP_OPACITY = 0.72;
+/** OSM copyright page, required in the attribution of the fallback snapshot. */
+const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
+/** Yandex Maps home page, the required target of the Yandex logo link. */
+const YANDEX_MAPS_HOME_URL = 'https://yandex.ru/maps/';
 
 interface StanLabel {
   id: string;
@@ -100,9 +110,11 @@ function SectionHead() {
 }
 
 /**
- * «Станы»: offline map of the Alatyr uyezd stans for the XVII c. books and the
- * 1st–3rd revisions on top of a one-time OSM backdrop snapshot, with approximate Voronoi
- * borders, a legend and a village list.
+ * «Станы»: interactive map of the Alatyr uyezd stans for the XVII c. books and the
+ * 1st–3rd revisions. The base layer can be switched between live OSM, topo,
+ * satellite and (with an API key) Yandex tiles; the saved OSM snapshot stays
+ * underneath as the offline fallback. Approximate Voronoi borders, a legend and
+ * a village list sit on top.
  */
 export function StanySection() {
   const [data, setData] = useState<StanyData | null>(null);
@@ -115,8 +127,16 @@ export function StanySection() {
   const [mapNode, setMapNode] = useState<HTMLDivElement | null>(null);
   const [mapWidth, setMapWidth] = useState(0);
   const [pageZoom, setPageZoom] = useState(1);
+  const [pixelRatio, setPixelRatio] = useState(1);
   const [view, setView] = useState<MapView>(MAP_VIEW_IDENTITY);
   const [panning, setPanning] = useState(false);
+  const layers = useMemo(
+    () => availableMapLayers(import.meta.env.VITE_YANDEX_MAPS_API_KEY),
+    [],
+  );
+  const [layerId, setLayerId] = useState<MapLayerId>('osm');
+  const activeLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
+  const [failedTiles, setFailedTiles] = useState<ReadonlySet<string>>(() => new Set());
   const viewRef = useRef<MapView>(MAP_VIEW_IDENTITY);
   const pointersRef = useRef<Map<number, MapPointer>>(new Map());
   const gestureRef = useRef<MapGesture | null>(null);
@@ -170,6 +190,35 @@ export function StanySection() {
     return () => {
       vv.removeEventListener('resize', update);
       vv.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  // Recalibrate tile sharpness when the window moves to a screen with another DPR
+  // or the browser zoom changes (both resize and resolution media queries can fire).
+  useEffect(() => {
+    let cancelled = false;
+    let media: MediaQueryList | null = null;
+    const onChange = () => update();
+    const update = () => {
+      if (cancelled) {
+        return;
+      }
+      const ratio = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+      setPixelRatio((previous) => (previous === ratio ? previous : ratio));
+      if (media !== null) {
+        media.removeEventListener('change', onChange);
+      }
+      media = window.matchMedia(`(resolution: ${ratio}dppx)`);
+      media.addEventListener('change', onChange);
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', update);
+      if (media !== null) {
+        media.removeEventListener('change', onChange);
+      }
     };
   }, []);
 
@@ -327,6 +376,25 @@ export function StanySection() {
   };
 
   const resetMapView = () => setView(MAP_VIEW_IDENTITY);
+
+  const chooseLayer = (nextId: MapLayerId) => {
+    if (nextId === layerId) {
+      return;
+    }
+    setLayerId(nextId);
+    setFailedTiles(new Set());
+  };
+
+  const onTileError = (key: string) => {
+    setFailedTiles((previous) => {
+      if (previous.has(key)) {
+        return previous;
+      }
+      const next = new Set(previous);
+      next.add(key);
+      return next;
+    });
+  };
 
   const revealVillageOnMap = (village: StanyVillage) => {
     if (backdrop === null || !isPlaced(village)) {
@@ -584,6 +652,28 @@ export function StanySection() {
     tabRefs.current[nextIndex]?.focus();
   };
 
+  const mapHeight =
+    backdrop !== null && mapWidth > 0 ? (mapWidth * backdrop.height) / backdrop.width : 0;
+  // Only tiles that intersect the current view are requested. The tile zoom is
+  // recalculated from map width, view zoom, browser pinch zoom and DPR, so labels
+  // stay crisp on the visitor's screen instead of being upscaled from z11.
+  const tiles = useMemo(() => {
+    if (backdrop === null || mapWidth <= 0 || mapHeight <= 0) {
+      return [];
+    }
+    return visibleTiles({
+      backdrop,
+      layer: activeLayer,
+      mapWidth,
+      mapHeight,
+      zoom: view.zoom,
+      offsetX: view.x,
+      offsetY: view.y,
+      pageZoom,
+      pixelRatio,
+    });
+  }, [backdrop, activeLayer, mapWidth, mapHeight, view.zoom, view.x, view.y, pageZoom, pixelRatio]);
+
   const placed = useMemo(() => {
     if (!stan || !backdrop) {
       return [];
@@ -684,6 +774,24 @@ export function StanySection() {
   const selectedBoundary =
     visibleBoundaries.find((boundary) => boundary.id === selectedBoundaryId) ?? null;
   const zoomPercent = Math.round(view.zoom * 100);
+  const failedVisible = tiles.reduce(
+    (count, tile) => count + (failedTiles.has(tile.key) ? 1 : 0),
+    0,
+  );
+  const allTilesFailed = tiles.length > 0 && failedVisible === tiles.length;
+  // Before measurement or when the tile server is unreachable, the saved OSM
+  // snapshot is what the visitor actually sees.
+  const fallbackVisible = tiles.length === 0 || allTilesFailed;
+  const yandexHref =
+    activeLayer.yandex === true && !fallbackVisible
+      ? yandexMapsLink(backdrop, activeLayer, mapWidth, mapHeight, view, pageZoom, pixelRatio)
+      : null;
+  const attributionHref = fallbackVisible ? OSM_COPYRIGHT_URL : activeLayer.attributionUrl;
+  const attributionText = fallbackVisible
+    ? backdrop.attribution
+    : activeLayer.id !== 'osm' && failedVisible > 0
+      ? `${activeLayer.attribution} · ${backdrop.attribution}`
+      : activeLayer.attribution;
 
   // In dense clusters the invisible hit circles overlap, so the topmost SVG
   // element is not always the dot the visitor aimed at. Pick the nearest dot.
@@ -756,6 +864,35 @@ export function StanySection() {
 
         <div className="stany-layout">
           <div className="stany-map-card">
+            <div className="stany-map-layers" role="group" aria-label="Подложка карты">
+              <span className="stany-map-layers__label" aria-hidden="true">
+                Подложка
+              </span>
+              <div className="stany-map-layers__options">
+                {layers.map((layer) => {
+                  const selected = layer.id === activeLayer.id;
+                  return (
+                    <button
+                      key={layer.id}
+                      type="button"
+                      className={`stany-map-layers__btn${selected ? ' is-selected' : ''}`}
+                      aria-pressed={selected}
+                      title={layer.title}
+                      onClick={() => chooseLayer(layer.id)}
+                    >
+                      {layer.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {allTilesFailed && (
+                <span className="stany-map-layers__status" role="status">
+                  Сервер подложки недоступен — показан сохранённый снимок OSM.
+                </span>
+              )}
+            </div>
+
+            <div className="stany-map-wrap">
             <div
               className={`stany-map${view.zoom > 1 ? ' is-zoomed' : ''}${panning ? ' is-panning' : ''}`}
               ref={setMapNode}
@@ -775,6 +912,43 @@ export function StanySection() {
                 className="stany-map__viewport"
                 style={{ transform: mapTransform(view) }}
               >
+              <div
+                className="stany-map__basemap"
+                aria-hidden="true"
+                style={{ opacity: BACKDROP_OPACITY }}
+              >
+                <img
+                  className="stany-map__fallback"
+                  src={`${baseUrl}${backdrop.image}`}
+                  alt=""
+                  draggable={false}
+                />
+                {tiles.length > 0 && (
+                  <div className="stany-map__tiles">
+                    {tiles.map((tile) =>
+                      failedTiles.has(tile.key) ? null : (
+                        <img
+                          key={tile.key}
+                          className="stany-map__tile"
+                          src={tile.url}
+                          alt=""
+                          draggable={false}
+                          decoding="async"
+                          style={{
+                            left: `${tile.left}%`,
+                            top: `${tile.top}%`,
+                            width: `${tile.width}%`,
+                            height: `${tile.height}%`,
+                          }}
+                          onLoad={(event) => event.currentTarget.classList.add('is-loaded')}
+                          onError={() => onTileError(tile.key)}
+                        />
+                      ),
+                    )}
+                  </div>
+                )}
+              </div>
+
               <svg
                 viewBox={`0 0 ${w} ${h}`}
                 preserveAspectRatio="none"
@@ -783,16 +957,6 @@ export function StanySection() {
                 aria-label={`Карта станов: ${revision.label}`}
                 xmlns="http://www.w3.org/2000/svg"
               >
-                <image
-                  href={`${baseUrl}${backdrop.image}`}
-                  x={0}
-                  y={0}
-                  width={w}
-                  height={h}
-                  preserveAspectRatio="none"
-                  opacity={BACKDROP_OPACITY}
-                />
-
                 {revision.stany.map((item) => {
                   const selected = item.id === stan.id;
                   return (
@@ -1014,10 +1178,46 @@ export function StanySection() {
               <span className="stany-map-hint" aria-hidden="true">
                 Колесо или щипок — масштаб · перетаскивание — сдвиг
               </span>
+            </div>
 
-              <span className="stany-attribution" aria-hidden="true">
-                {backdrop.attribution}
-              </span>
+            {yandexHref !== null && (
+              <a
+                className="stany-yandex-logo"
+                href={YANDEX_MAPS_HOME_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <img
+                  src={`${baseUrl}yandex/yandex-logo.svg`}
+                  alt="Яндекс"
+                  width={88}
+                  height={48}
+                  draggable={false}
+                />
+              </a>
+            )}
+            <div
+              className={`stany-attribution${yandexHref !== null ? ' stany-attribution--yandex' : ''}`}
+            >
+              <a
+                className="stany-attribution__text"
+                href={attributionHref}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {attributionText}
+              </a>
+              {yandexHref !== null && (
+                <a
+                  className="stany-attribution__open"
+                  href={yandexHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Открыть в Картах
+                </a>
+              )}
+            </div>
             </div>
           </div>
 
@@ -1166,6 +1366,10 @@ export function StanySection() {
               )}
               <p>Границы станов — реконструкция по спискам деревень, а не архивная межа.</p>
               <p>{backdrop.attribution}</p>
+              <p>
+                Подложка переключается над картой. Тайлы загружаются по сети; без сети показывается
+                сохранённый снимок OSM.
+              </p>
             </footer>
           </div>
         </div>
