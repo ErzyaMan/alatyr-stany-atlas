@@ -1,0 +1,105 @@
+// Domain types matching the «Станы» data contract (public/data/stany.json).
+
+export type StanyStatus = 'exact' | 'probable' | 'lost';
+
+export type StanyPageKind = 'folio' | 'page';
+
+export interface StanyMerge {
+  date: string;
+  text: string;
+  source: string;
+}
+
+export interface StanySettlementPart {
+  id: string;
+  name: string;
+  note: string | null;
+}
+
+export interface StanySettlement {
+  id: string;
+  stan: string;
+  name: string;
+  merge: StanyMerge | null;
+  parts: StanySettlementPart[];
+}
+
+export interface StanyVillage {
+  name: string;
+  modern: string | null;
+  settlement: string | null;
+  part: string | null;
+  lat: number | null;
+  lon: number | null;
+  status: StanyStatus;
+  pages: string;
+  pagesKind: StanyPageKind;
+  files: string | null;
+  delo: string;
+  afterCensus: boolean;
+}
+
+export interface StanyAnchor {
+  name: string;
+  modern: string;
+  lat: number;
+  lon: number;
+}
+
+export type StanyBoundaryConfidence = 'средняя' | 'низкая';
+
+export interface StanyBoundary {
+  id: string;
+  revision: 'r1624';
+  stan: string;
+  title: string;
+  entries: string[];
+  pages: string;
+  villageNames: string[];
+  quote: string;
+  confidence: StanyBoundaryConfidence;
+  anchors: StanyAnchor[];
+  polygons: [number, number][][];
+  note: string;
+}
+
+export interface Stan {
+  id: string;
+  name: string;
+  color: string;
+  cells: [number, number][][];
+  borders: [number, number][][];
+  villages: StanyVillage[];
+}
+
+export interface StanyRevision {
+  id: string;
+  year: number;
+  label: string;
+  tabLabel: string;
+  period: string;
+  delo: string;
+  notice: string | null;
+  note: string | null;
+  stany: Stan[];
+}
+
+export interface StanyBackdrop {
+  image: string;
+  zoom: number;
+  xTileMin: number;
+  xTileMax: number;
+  yTileMin: number;
+  yTileMax: number;
+  width: number;
+  height: number;
+  attribution: string;
+}
+
+export interface StanyData {
+  version: number;
+  backdrop: StanyBackdrop;
+  settlements: StanySettlement[];
+  boundaries: StanyBoundary[];
+  revisions: StanyRevision[];
+}
