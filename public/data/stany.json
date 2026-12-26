@@ -2,13 +2,13 @@
  "version": 4,
  "backdrop": {
   "image": "stany/osm-backdrop.webp",
-  "zoom": 10,
-  "xTileMin": 639,
-  "xTileMax": 647,
-  "yTileMin": 319,
-  "yTileMax": 329,
-  "width": 2304,
-  "height": 2816,
+  "zoom": 11,
+  "xTileMin": 1278,
+  "xTileMax": 1295,
+  "yTileMin": 638,
+  "yTileMax": 659,
+  "width": 4608,
+  "height": 5632,
   "attribution": "© OpenStreetMap contributors"
  },
  "settlements": [
