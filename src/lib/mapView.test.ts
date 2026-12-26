@@ -5,69 +5,199 @@ import {
   MAP_ZOOM_MIN,
   centerOnContent,
   clampView,
+  fitMap,
+  framePointOnSheet,
   mapTransform,
   panBy,
   wheelZoomFactor,
   zoomAt,
+  type MapBounds,
 } from './mapView';
 
-const W = 400;
-const H = 500;
+/** Desktop 1366×905 frame: the 9:11 sheet fits by height (740.45×905). */
+const LANDSCAPE_FRAME = { width: 1366, height: 905 };
+const LANDSCAPE_FIT = fitMap(4608, 5632, LANDSCAPE_FRAME.width, LANDSCAPE_FRAME.height);
+const LANDSCAPE: MapBounds = {
+  frameWidth: LANDSCAPE_FRAME.width,
+  frameHeight: LANDSCAPE_FRAME.height,
+  contentWidth: LANDSCAPE_FIT.width,
+  contentHeight: LANDSCAPE_FIT.height,
+};
+
+/** Phone 390×844 frame: the sheet fits by width (390×476.67), centred vertically. */
+const PHONE_FRAME = { width: 390, height: 844 };
+const PHONE_FIT = fitMap(4608, 5632, PHONE_FRAME.width, PHONE_FRAME.height);
+const PHONE: MapBounds = {
+  frameWidth: PHONE_FRAME.width,
+  frameHeight: PHONE_FRAME.height,
+  contentWidth: PHONE_FIT.width,
+  contentHeight: PHONE_FIT.height,
+};
 
 describe('mapView', () => {
-  it('resets translations at zoom 1', () => {
-    expect(clampView({ zoom: 1, x: -50, y: 30 }, W, H)).toEqual({ zoom: 1, x: 0, y: 0 });
-    expect(clampView({ zoom: 0.2, x: -10, y: -10 }, W, H)).toEqual({ zoom: 1, x: 0, y: 0 });
+  it('fits the sheet into the frame keeping its aspect ratio', () => {
+    expect(LANDSCAPE_FIT.height).toBeCloseTo(905, 6);
+    expect(LANDSCAPE_FIT.width / LANDSCAPE_FIT.height).toBeCloseTo(4608 / 5632, 6);
+    expect(LANDSCAPE_FIT.width).toBeCloseTo((905 * 4608) / 5632, 6);
+
+    expect(PHONE_FIT.width).toBeCloseTo(390, 6);
+    expect(PHONE_FIT.height).toBeCloseTo((390 * 5632) / 4608, 6);
+    expect(PHONE_FIT.height).toBeLessThan(PHONE_FRAME.height);
+
+    expect(fitMap(4608, 5632, 0, 800)).toEqual({ width: 0, height: 0, scale: 0 });
+    expect(fitMap(4608, 5632, 800, 0)).toEqual({ width: 0, height: 0, scale: 0 });
+    expect(fitMap(0, 0, 800, 600)).toEqual({ width: 0, height: 0, scale: 0 });
   });
 
-  it('clamps zoom to the allowed range', () => {
-    expect(clampView({ zoom: 99, x: 0, y: 0 }, W, H).zoom).toBe(MAP_ZOOM_MAX);
-    expect(clampView({ zoom: -2, x: 0, y: 0 }, W, H).zoom).toBe(MAP_ZOOM_MIN);
+  it('clamps zoom to the allowed range and centres the sheet at zoom 1', () => {
+    expect(clampView({ zoom: 99, x: 0, y: 0 }, LANDSCAPE).zoom).toBe(MAP_ZOOM_MAX);
+    expect(clampView({ zoom: -2, x: 0, y: 0 }, LANDSCAPE).zoom).toBe(MAP_ZOOM_MIN);
+    expect(clampView({ zoom: 1, x: -50, y: 30 }, LANDSCAPE)).toEqual({ zoom: 1, x: 0, y: 0 });
+    expect(clampView({ zoom: 0.2, x: -10, y: -10 }, LANDSCAPE)).toEqual({ zoom: 1, x: 0, y: 0 });
   });
 
-  it('keeps the scaled map covering the whole frame', () => {
-    expect(clampView({ zoom: 2, x: -999, y: 10 }, W, H)).toEqual({ zoom: 2, x: -400, y: 0 });
-    expect(clampView({ zoom: 2, x: 40, y: -999 }, W, H)).toEqual({ zoom: 2, x: 0, y: -500 });
-    expect(clampView({ zoom: 2, x: -100, y: -150 }, W, H)).toEqual({ zoom: 2, x: -100, y: -150 });
+  it('keeps a sheet smaller than the frame centred in that dimension', () => {
+    // Landscape: at 1.5× the sheet is still narrower than the frame (1110 < 1366).
+    expect(clampView({ zoom: 1.5, x: 500, y: 0 }, LANDSCAPE)).toEqual({
+      zoom: 1.5,
+      x: 0,
+      y: 0,
+    });
+    expect(clampView({ zoom: 1.5, x: -500, y: 400 }, LANDSCAPE).x).toBe(0);
+
+    // Phone: at 1.1× the sheet is still shorter than the frame (524 < 844),
+    // so the vertical offset stays centred while x only moves within ±19.5 px.
+    const narrow = clampView({ zoom: 1.1, x: 80, y: -80 }, PHONE);
+    expect(narrow.zoom).toBe(1.1);
+    expect(narrow.x).toBeCloseTo(19.5, 6);
+    expect(narrow.y).toBe(0);
+  });
+
+  it('prevents a sheet larger than the frame from leaving gaps at its edges', () => {
+    const maxX = (LANDSCAPE.contentWidth * 2 - LANDSCAPE.frameWidth) / 2;
+    const maxY = (LANDSCAPE.contentHeight * 2 - LANDSCAPE.frameHeight) / 2;
+    expect(maxX).toBeCloseTo((2 * 905 * (4608 / 5632) - 1366) / 2, 6);
+    expect(clampView({ zoom: 2, x: -9999, y: 10 }, LANDSCAPE)).toEqual({
+      zoom: 2,
+      x: -maxX,
+      y: 10,
+    });
+    expect(clampView({ zoom: 2, x: 40, y: -9999 }, LANDSCAPE)).toEqual({
+      zoom: 2,
+      x: 40,
+      y: -maxY,
+    });
+    expect(clampView({ zoom: 2, x: -40, y: -100 }, LANDSCAPE)).toEqual({
+      zoom: 2,
+      x: -40,
+      y: -100,
+    });
   });
 
   it('zooms around the anchor point keeping it fixed', () => {
-    const start = { zoom: 2, x: -100, y: -50 };
-    const px = 250;
+    const start = { zoom: 2, x: -40, y: -300 };
+    const px = 900;
     const py = 300;
-    const next = zoomAt(start, 1.5, px, py, W, H);
+    const next = zoomAt(start, 1.5, px, py, LANDSCAPE);
     expect(next.zoom).toBe(3);
-    // Content point under the anchor before zoom.
-    const contentX = (px - start.x) / start.zoom;
-    const contentY = (py - start.y) / start.zoom;
-    expect(next.x + contentX * next.zoom).toBeCloseTo(px, 6);
-    expect(next.y + contentY * next.zoom).toBeCloseTo(py, 6);
+    // Sheet point under the anchor before and after zoom.
+    const halfW = LANDSCAPE.contentWidth / 2;
+    const halfH = LANDSCAPE.contentHeight / 2;
+    const contentX = halfW + (px - LANDSCAPE.frameWidth / 2 - start.x) / start.zoom;
+    const contentY = halfH + (py - LANDSCAPE.frameHeight / 2 - start.y) / start.zoom;
+    expect(LANDSCAPE.frameWidth / 2 + next.x + (contentX - halfW) * next.zoom).toBeCloseTo(px, 6);
+    expect(LANDSCAPE.frameHeight / 2 + next.y + (contentY - halfH) * next.zoom).toBeCloseTo(py, 6);
+    expect(next).toEqual({
+      zoom: 3,
+      x: px - LANDSCAPE.frameWidth / 2 - (contentX - halfW) * 3,
+      y: py - LANDSCAPE.frameHeight / 2 - (contentY - halfH) * 3,
+    });
   });
 
-  it('zooming in from identity around an off-center point shifts and stays clamped', () => {
-    const next = zoomAt(MAP_VIEW_IDENTITY, 2, 100, 100, W, H);
-    expect(next.zoom).toBe(2);
-    expect(next.x).toBe(-100);
-    expect(next.y).toBe(-100);
-    expect(next.x).toBeLessThanOrEqual(0);
-    expect(next.y).toBeLessThanOrEqual(0);
-    // Top-left anchor on identity stays pinned at 0,0.
-    expect(zoomAt(MAP_VIEW_IDENTITY, 2, 0, 0, W, H)).toEqual({ zoom: 2, x: 0, y: 0 });
+  it('zooming in from identity around the centre keeps the sheet centred', () => {
+    expect(zoomAt(MAP_VIEW_IDENTITY, 1.5, 683, 452.5, LANDSCAPE)).toEqual({
+      zoom: 1.5,
+      x: 0,
+      y: 0,
+    });
+    const offCentre = zoomAt(MAP_VIEW_IDENTITY, 1.5, 100, 100, LANDSCAPE);
+    expect(offCentre.zoom).toBe(1.5);
+    // The sheet is still narrower than the landscape frame, so x stays centred.
+    expect(offCentre.x).toBe(0);
+    expect(offCentre.y).toBeGreaterThan(0);
+    expect(offCentre.y).toBeLessThanOrEqual((LANDSCAPE.contentHeight * 1.5 - 905) / 2);
   });
 
-  it('zooming out back to 1 returns to identity bounds', () => {
-    const zoomed = zoomAt(MAP_VIEW_IDENTITY, 3, 123, 234, W, H);
-    const out = zoomAt(zoomed, 1 / 3, 200, 250, W, H);
+  it('zooming out back to 1 returns to the centred identity bounds', () => {
+    const zoomed = zoomAt(MAP_VIEW_IDENTITY, 3, 123, 234, LANDSCAPE);
+    const out = zoomAt(zoomed, 1 / 3, 200, 250, LANDSCAPE);
     expect(out.zoom).toBe(1);
     expect(Math.abs(out.x)).toBeLessThan(1e-9);
     expect(Math.abs(out.y)).toBeLessThan(1e-9);
   });
 
+  it('zooming into the empty margin is clamped to the sheet edge', () => {
+    // (40, 40) lies left of the landscape sheet, which starts at x≈312.8.
+    const next = zoomAt(MAP_VIEW_IDENTITY, 2, 40, 40, LANDSCAPE);
+    const maxX = (LANDSCAPE.contentWidth * 2 - LANDSCAPE.frameWidth) / 2;
+    const maxY = (LANDSCAPE.contentHeight * 2 - LANDSCAPE.frameHeight) / 2;
+    expect(next.zoom).toBe(2);
+    expect(next.x).toBeCloseTo(maxX, 6);
+    expect(next.y).toBeGreaterThan(0);
+    expect(next.y).toBeLessThanOrEqual(maxY);
+  });
+
+  it('tells whether a frame-local point is on the visible sheet', () => {
+    // Landscape sheet at zoom 1 spans x 312.8–1053.2, y 0–905.
+    expect(framePointOnSheet(683, 452, MAP_VIEW_IDENTITY, LANDSCAPE)).toBe(true);
+    expect(framePointOnSheet(100, 452, MAP_VIEW_IDENTITY, LANDSCAPE)).toBe(false);
+    expect(framePointOnSheet(683, 950, MAP_VIEW_IDENTITY, LANDSCAPE)).toBe(false);
+    // When zoomed and panned, the sheet grows around its shifted centre.
+    expect(framePointOnSheet(100, 452, { zoom: 2, x: 0, y: 0 }, LANDSCAPE)).toBe(true);
+    const maxY = (LANDSCAPE.contentHeight * 2 - LANDSCAPE.frameHeight) / 2;
+    expect(framePointOnSheet(683, 950, { zoom: 2, x: 0, y: maxY }, LANDSCAPE)).toBe(true);
+    expect(framePointOnSheet(683, 950, { zoom: 2, x: 0, y: -maxY }, LANDSCAPE)).toBe(false);
+    expect(
+      framePointOnSheet(
+        10,
+        10,
+        MAP_VIEW_IDENTITY,
+        { frameWidth: 0, frameHeight: 0, contentWidth: 0, contentHeight: 0 },
+      ),
+    ).toBe(false);
+  });
+
   it('pans within bounds and never beyond', () => {
-    const start = { zoom: 2, x: -100, y: -100 };
-    expect(panBy(start, 30, -20, W, H)).toEqual({ zoom: 2, x: -70, y: -120 });
-    expect(panBy(start, 999, 999, W, H)).toEqual({ zoom: 2, x: 0, y: 0 });
-    expect(panBy(start, -999, -999, W, H)).toEqual({ zoom: 2, x: -400, y: -500 });
+    const maxX = (LANDSCAPE.contentWidth * 3 - LANDSCAPE.frameWidth) / 2;
+    const maxY = (LANDSCAPE.contentHeight * 3 - LANDSCAPE.frameHeight) / 2;
+    const start = { zoom: 3, x: -100, y: -100 };
+    expect(panBy(start, 30, -20, LANDSCAPE)).toEqual({ zoom: 3, x: -70, y: -120 });
+    expect(panBy(start, 99999, 99999, LANDSCAPE)).toEqual({ zoom: 3, x: maxX, y: maxY });
+    expect(panBy(start, -99999, -99999, LANDSCAPE)).toEqual({ zoom: 3, x: -maxX, y: -maxY });
+    // At zoom 1 the sheet is fitted, so panning does nothing.
+    expect(panBy(MAP_VIEW_IDENTITY, 120, -80, LANDSCAPE)).toEqual(MAP_VIEW_IDENTITY);
+  });
+
+  it('pans vertically on a phone when zoomed in', () => {
+    // At 2× the phone sheet is 780×953.3 in a 390×844 frame.
+    const maxY = (PHONE.contentHeight * 2 - PHONE_FRAME.height) / 2;
+    expect(maxY).toBeGreaterThan(0);
+    expect(panBy({ zoom: 2, x: 0, y: 0 }, 100, -1e6, PHONE)).toEqual({
+      zoom: 2,
+      x: 100,
+      y: -maxY,
+    });
+    expect(panBy({ zoom: 2, x: 0, y: 0 }, -1e6, 10, PHONE)).toEqual({
+      zoom: 2,
+      x: -((PHONE.contentWidth * 2 - PHONE_FRAME.width) / 2),
+      y: 10,
+    });
+    // At 1.5× the sheet is shorter than the phone frame, so y stays centred.
+    expect(panBy({ zoom: 1.5, x: 0, y: 0 }, 50, 100, PHONE)).toEqual({
+      zoom: 1.5,
+      x: 50,
+      y: 0,
+    });
   });
 
   it('wheel zoom factor grows on negative delta and caps runaway events', () => {
@@ -79,14 +209,20 @@ describe('mapView', () => {
     expect(wheelZoomFactor(Number.NaN)).toBe(1);
   });
 
-  it('centers content at the current zoom and respects clamping', () => {
-    const centered = centerOnContent({ zoom: 2, x: 0, y: 0 }, 200, 250, W, H);
-    expect(centered).toEqual({ zoom: 2, x: -200, y: -250 });
-    const nearCorner = centerOnContent({ zoom: 3, x: -500, y: -600 }, 10, 20, W, H);
-    expect(nearCorner.x).toBeLessThanOrEqual(0);
-    expect(nearCorner.y).toBeLessThanOrEqual(0);
-    expect(nearCorner.x).toBeGreaterThanOrEqual(W - W * 3);
-    expect(nearCorner.y).toBeGreaterThanOrEqual(H - H * 3);
+  it('centres content at the current zoom and respects clamping', () => {
+    const halfW = LANDSCAPE.contentWidth / 2;
+    const halfH = LANDSCAPE.contentHeight / 2;
+    expect(centerOnContent({ zoom: 2, x: 0, y: 0 }, halfW, halfH, LANDSCAPE)).toEqual({
+      zoom: 2,
+      x: 0,
+      y: 0,
+    });
+    const bottomRight = centerOnContent({ zoom: 3, x: 0, y: 0 }, 10, 20, LANDSCAPE);
+    expect(bottomRight).toEqual({
+      zoom: 3,
+      x: (LANDSCAPE.contentWidth * 3 - LANDSCAPE.frameWidth) / 2,
+      y: (LANDSCAPE.contentHeight * 3 - LANDSCAPE.frameHeight) / 2,
+    });
   });
 
   it('builds a CSS transform string', () => {
@@ -94,7 +230,18 @@ describe('mapView', () => {
   });
 
   it('handles zero-size frames safely', () => {
-    expect(clampView({ zoom: 2, x: -10, y: -10 }, 0, 0)).toEqual({ zoom: 2, x: 0, y: 0 });
-    expect(centerOnContent({ zoom: 2, x: -10, y: -10 }, 100, 100, 0, 0)).toEqual({ zoom: 2, x: 0, y: 0 });
+    const empty: MapBounds = {
+      frameWidth: 0,
+      frameHeight: 0,
+      contentWidth: 0,
+      contentHeight: 0,
+    };
+    expect(clampView({ zoom: 2, x: -10, y: -10 }, empty)).toEqual({ zoom: 2, x: 0, y: 0 });
+    expect(centerOnContent({ zoom: 2, x: -10, y: -10 }, 100, 100, empty)).toEqual({
+      zoom: 2,
+      x: 0,
+      y: 0,
+    });
+    expect(panBy({ zoom: 2, x: 5, y: 5 }, 10, 10, empty)).toEqual({ zoom: 2, x: 0, y: 0 });
   });
 });

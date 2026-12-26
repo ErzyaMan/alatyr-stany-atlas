@@ -7,6 +7,7 @@ import {
   visibleTiles,
   yandexMapsLink,
 } from './mapLayers';
+import { fitMap } from './mapView';
 import { projectToCanvas } from './stanyMap';
 
 const BACKDROP: StanyBackdrop = {
@@ -20,6 +21,15 @@ const BACKDROP: StanyBackdrop = {
   height: 5632,
   attribution: '© OpenStreetMap contributors',
 };
+
+/** Sheet size of the 9:11 atlas on a 1366×905 desktop frame (fits by height). */
+const DESKTOP_FRAME = { width: 1366, height: 905 };
+const DESKTOP_SHEET = fitMap(
+  BACKDROP.width,
+  BACKDROP.height,
+  DESKTOP_FRAME.width,
+  DESKTOP_FRAME.height,
+);
 
 function layer(id: string, key = '') {
   const found = availableMapLayers(key).find((item) => item.id === id);
@@ -51,31 +61,36 @@ describe('mapLayers', () => {
     );
   });
 
-  it('picks a tile zoom close to native resolution for the current screen', () => {
+  it('picks a tile zoom close to native resolution for the on-screen sheet', () => {
     const osm = layer('osm');
-    expect(pickTileZoom(BACKDROP, osm, 1366)).toBe(9);
-    expect(pickTileZoom(BACKDROP, osm, 1366, 1.5)).toBe(10);
-    expect(pickTileZoom(BACKDROP, osm, 1366, 100)).toBe(16);
-    expect(pickTileZoom(BACKDROP, osm, 348)).toBe(7);
+    const sheet = DESKTOP_SHEET.width;
+    // 1366×905 overview: the sheet is 740.45 px wide; slightly sharper z9 wins over z8.
+    expect(pickTileZoom(BACKDROP, osm, sheet)).toBe(9);
+    // At 150% the z9 tiles are about native size; at 200% z10 is the nearest sharp level.
+    expect(pickTileZoom(BACKDROP, osm, sheet, 1.5)).toBe(9);
+    expect(pickTileZoom(BACKDROP, osm, sheet, 2)).toBe(10);
+    expect(pickTileZoom(BACKDROP, osm, sheet, 100)).toBe(15);
+    // A phone-width sheet (390 px) picks z8.
+    expect(pickTileZoom(BACKDROP, osm, 390)).toBe(8);
     expect(pickTileZoom(BACKDROP, osm, 0)).toBe(11);
     // Page pinch zoom adds device pixels per CSS pixel.
-    expect(pickTileZoom(BACKDROP, osm, 1366, 1, 2)).toBe(10);
+    expect(pickTileZoom(BACKDROP, osm, sheet, 1, 2)).toBe(10);
     // The layer max zoom caps the choice.
-    expect(pickTileZoom(BACKDROP, layer('topo'), 1366, 1000)).toBe(17);
+    expect(pickTileZoom(BACKDROP, layer('topo'), sheet, 1000)).toBe(17);
     // High-DPI screens and non-integer browser zoom ask for a sharper tile level.
-    expect(pickTileZoom(BACKDROP, osm, 1366, 1, 1, 2)).toBe(10);
-    expect(pickTileZoom(BACKDROP, osm, 1366, 1, 1.25, 1.25)).toBe(10);
-    expect(pickTileZoom(BACKDROP, osm, 1366, 1, Number.NaN, 0)).toBe(9);
+    expect(pickTileZoom(BACKDROP, osm, sheet, 1, 1, 2)).toBe(10);
+    expect(pickTileZoom(BACKDROP, osm, sheet, 1.5, 1.25, 1.25)).toBe(10);
+    expect(pickTileZoom(BACKDROP, osm, sheet, 1, Number.NaN, 0)).toBe(9);
   });
 
-  it('covers the overview with a small mosaic of the saved extent', () => {
-    const mapWidth = 1366;
-    const mapHeight = (mapWidth * BACKDROP.height) / BACKDROP.width;
+  it('covers the overview sheet with a small mosaic of the saved extent', () => {
     const tiles = visibleTiles({
       backdrop: BACKDROP,
       layer: layer('osm'),
-      mapWidth,
-      mapHeight,
+      frameWidth: DESKTOP_FRAME.width,
+      frameHeight: DESKTOP_FRAME.height,
+      sheetWidth: DESKTOP_SHEET.width,
+      sheetHeight: DESKTOP_SHEET.height,
     });
     expect(tiles).toHaveLength(30);
     expect(tiles[0]).toMatchObject({
@@ -90,7 +105,7 @@ describe('mapLayers', () => {
     });
     expect(tiles.every((tile) => tile.x >= 319 && tile.x <= 323)).toBe(true);
     expect(tiles.every((tile) => tile.y >= 159 && tile.y <= 164)).toBe(true);
-    // The mosaic spans the whole canvas horizontally and vertically.
+    // The mosaic spans the whole sheet canvas horizontally and vertically.
     expect(Math.min(...tiles.map((tile) => tile.left))).toBeLessThan(0);
     expect(
       Math.max(...tiles.map((tile) => tile.left + tile.width)),
@@ -101,18 +116,21 @@ describe('mapLayers', () => {
     ).toBeGreaterThanOrEqual(100);
   });
 
-  it('loads only the visible part of the map when zoomed in', () => {
-    const mapWidth = 1000;
-    const mapHeight = 1200;
+  it('loads only the visible part of the sheet when zoomed in', () => {
+    const frameWidth = 1000;
+    const frameHeight = 1200;
+    const sheet = fitMap(BACKDROP.width, BACKDROP.height, frameWidth, frameHeight);
     const zoom = 64;
     const tiles = visibleTiles({
       backdrop: BACKDROP,
       layer: layer('osm'),
-      mapWidth,
-      mapHeight,
+      frameWidth,
+      frameHeight,
+      sheetWidth: sheet.width,
+      sheetHeight: sheet.height,
       zoom,
-      offsetX: -12000,
-      offsetY: -15000,
+      offsetX: -20000,
+      offsetY: -25000,
     });
     expect(tiles.length).toBeGreaterThan(0);
     expect(tiles.length).toBeLessThan(60);
@@ -128,19 +146,74 @@ describe('mapLayers', () => {
     }
   });
 
+  it('requests fewer tiles at 200% zoom than the full overview', () => {
+    const zoom = 2;
+    const tiles = visibleTiles({
+      backdrop: BACKDROP,
+      layer: layer('osm'),
+      frameWidth: DESKTOP_FRAME.width,
+      frameHeight: DESKTOP_FRAME.height,
+      sheetWidth: DESKTOP_SHEET.width,
+      sheetHeight: DESKTOP_SHEET.height,
+      zoom,
+    });
+    // Visible sheet at 2× is 683×452.5 px of 740.45×905: z10 tiles only there.
+    expect(tiles.every((tile) => tile.z === 10)).toBe(true);
+    expect(tiles.length).toBeGreaterThan(30);
+    expect(tiles.length).toBeLessThan(70);
+    // Centre tile is present, the far bottom row of the sheet is not.
+    expect(tiles.some((tile) => tile.x === 643 && tile.y === 324)).toBe(true);
+    expect(tiles.every((tile) => tile.x >= 639 && tile.x <= 647)).toBe(true);
+    expect(tiles.every((tile) => tile.y >= 321 && tile.y <= 327)).toBe(true);
+  });
+
   it('returns nothing for an empty frame and keeps tiles inside the world', () => {
     const osm = layer('osm');
     expect(
-      visibleTiles({ backdrop: BACKDROP, layer: osm, mapWidth: 0, mapHeight: 0 }),
+      visibleTiles({
+        backdrop: BACKDROP,
+        layer: osm,
+        frameWidth: 0,
+        frameHeight: 0,
+        sheetWidth: DESKTOP_SHEET.width,
+        sheetHeight: DESKTOP_SHEET.height,
+      }),
+    ).toEqual([]);
+    expect(
+      visibleTiles({
+        backdrop: BACKDROP,
+        layer: osm,
+        frameWidth: DESKTOP_FRAME.width,
+        frameHeight: DESKTOP_FRAME.height,
+        sheetWidth: 0,
+        sheetHeight: 0,
+      }),
+    ).toEqual([]);
+    // A stale offset that puts the whole sheet outside the frame yields no tiles.
+    expect(
+      visibleTiles({
+        backdrop: BACKDROP,
+        layer: osm,
+        frameWidth: 1366,
+        frameHeight: 905,
+        sheetWidth: DESKTOP_SHEET.width,
+        sheetHeight: DESKTOP_SHEET.height,
+        zoom: 1.5,
+        offsetX: 50000,
+      }),
     ).toEqual([]);
     const tiles = visibleTiles({
       backdrop: BACKDROP,
       layer: osm,
-      mapWidth: 500,
-      mapHeight: 600,
+      frameWidth: 500,
+      frameHeight: 600,
+      sheetWidth: 490.909,
+      sheetHeight: 600,
       zoom: 1,
     });
+    expect(tiles.length).toBeGreaterThan(0);
     expect(tiles.every((tile) => tile.x >= 0 && tile.y >= 0)).toBe(true);
+    expect(tiles.every((tile) => tile.x < 2 ** tile.z && tile.y < 2 ** tile.z)).toBe(true);
   });
 
   it('inverts projectToCanvas for the Yandex open-in-maps link', () => {
@@ -162,18 +235,34 @@ describe('mapLayers', () => {
 
   it('builds the Yandex open-in-maps link for the visible map centre', () => {
     const yandex = layer('yandex', 'secret');
-    expect(yandexMapsLink(BACKDROP, yandex, 1366, 1669.5555555555557)).toBe(
+    const sheetWidth = DESKTOP_SHEET.width;
+    const sheetHeight = DESKTOP_SHEET.height;
+    expect(yandexMapsLink(BACKDROP, yandex, sheetWidth, sheetHeight)).toBe(
       'https://yandex.ru/maps/?ll=46.230469%2C54.876607&z=9',
     );
-    expect(yandexMapsLink(BACKDROP, yandex, 1366, 1669.5555555555557, undefined, 1, 2)).toMatch(
+    expect(yandexMapsLink(BACKDROP, yandex, sheetWidth, sheetHeight, undefined, 2)).toMatch(
       /&z=10$/,
     );
-    // Zooming into the bottom-right quadrant moves the centre south-east.
-    const moved = yandexMapsLink(BACKDROP, yandex, 1366, 1669.5555555555557, {
+    expect(
+      yandexMapsLink(BACKDROP, yandex, sheetWidth, sheetHeight, undefined, 1, 2),
+    ).toMatch(/&z=10$/);
+    // Zooming into the bottom-right corner moves the centre south-east.
+    const maxX = (sheetWidth * 2 - DESKTOP_FRAME.width) / 2;
+    const maxY = (sheetHeight * 2 - DESKTOP_FRAME.height) / 2;
+    const moved = yandexMapsLink(BACKDROP, yandex, sheetWidth, sheetHeight, {
       zoom: 2,
-      x: -1366,
-      y: -1669.5555555555557,
+      x: -maxX,
+      y: -maxY,
     });
-    expect(moved).toBe('https://yandex.ru/maps/?ll=47.021484%2C54.316523&z=10');
+    const expectedPoint = canvasPointToLonLat(
+      ((sheetWidth / 2 + maxX / 2) / sheetWidth) * BACKDROP.width,
+      ((sheetHeight / 2 + maxY / 2) / sheetHeight) * BACKDROP.height,
+      BACKDROP,
+    );
+    expect(moved).toBe(
+      `https://yandex.ru/maps/?ll=${expectedPoint.lon.toFixed(6)}%2C${expectedPoint.lat.toFixed(6)}&z=10`,
+    );
+    expect(expectedPoint.lon).toBeGreaterThan(46.23);
+    expect(expectedPoint.lat).toBeLessThan(54.88);
   });
 });

@@ -2,6 +2,7 @@ import type { StanyBackdrop } from '../types';
 
 export type MapLayerId = 'osm' | 'topo' | 'satellite' | 'yandex';
 
+/** Pan/zoom state of the map sheet in CSS pixels, as returned by mapView.ts. */
 export interface MapViewTransform {
   zoom: number;
   x: number;
@@ -92,28 +93,29 @@ export function availableMapLayers(yandexTilesKey?: string | null): MapLayer[] {
 
 /**
  * Picks the tile zoom whose 256 px tiles are closest in on-screen size to their
- * native resolution for the current map width, view zoom, browser pinch zoom and
- * device pixel ratio. At zoom 1 a desktop overview gets z9 tiles; deeper zoom
- * and high-DPI screens move to z10–z13.
+ * native resolution for the current on-screen sheet width, view zoom, browser
+ * pinch zoom and device pixel ratio. The choice is nudged half a step towards
+ * crisper tiles: an overview on 1366×905 picks z9 rather than slightly blurry
+ * z8 tiles, and deeper zoom or HiDPI screens move to z10–z16.
  */
 export function pickTileZoom(
   backdrop: StanyBackdrop,
   layer: MapLayer,
-  mapWidth: number,
+  sheetWidth: number,
   zoom = 1,
   pageZoom = 1,
   pixelRatio = 1,
 ): number {
   const tilesAcross = backdrop.xTileMax - backdrop.xTileMin + 1;
-  if (!(mapWidth > 0) || tilesAcross <= 0) {
+  if (!(sheetWidth > 0) || tilesAcross <= 0) {
     return clamp(backdrop.zoom, 0, layer.maxZoom);
   }
   const factor = (value: number) => (Number.isFinite(value) && value > 0 ? value : 1);
   const ratio =
-    (mapWidth * factor(zoom) * factor(pageZoom) * factor(pixelRatio)) /
+    (sheetWidth * factor(zoom) * factor(pageZoom) * factor(pixelRatio)) /
     (tilesAcross * 256);
   const ideal = backdrop.zoom + Math.log2(ratio);
-  return clamp(Math.round(ideal), 0, layer.maxZoom);
+  return clamp(Math.ceil(ideal - 0.35), 0, layer.maxZoom);
 }
 
 export interface VisibleTile {
@@ -122,7 +124,7 @@ export interface VisibleTile {
   x: number;
   y: number;
   z: number;
-  /** Position and size as percentages of the backdrop canvas. */
+  /** Position and size as percentages of the map sheet (backdrop canvas). */
   left: number;
   top: number;
   width: number;
@@ -132,11 +134,15 @@ export interface VisibleTile {
 export interface VisibleTilesOptions {
   backdrop: StanyBackdrop;
   layer: MapLayer;
-  mapWidth: number;
-  mapHeight: number;
+  /** Map frame (viewport) size in CSS pixels. */
+  frameWidth: number;
+  frameHeight: number;
+  /** Contain-fitted map sheet size at zoom 1, in CSS pixels. */
+  sheetWidth: number;
+  sheetHeight: number;
   /** View zoom (1 at the fitted overview, up to MAP_ZOOM_MAX). */
   zoom?: number;
-  /** View translation in CSS pixels, as in MapView. */
+  /** Map sheet offset from the frame centre in CSS pixels (MapView.x/y). */
   offsetX?: number;
   offsetY?: number;
   /** Browser pinch zoom from visualViewport. */
@@ -146,46 +152,56 @@ export interface VisibleTilesOptions {
 }
 
 /**
- * Tiles covering the visible part of the map for the current view. The saved
- * backdrop spans an exact tile grid at `backdrop.zoom`, so every deeper or
- * shallower tile can be placed on the same canvas by simple powers of two.
+ * Tiles covering the visible part of the map sheet for the current view. The
+ * saved backdrop spans an exact tile grid at `backdrop.zoom`, so every deeper
+ * or shallower tile can be placed on the same canvas by simple powers of two.
+ * Percentages are relative to the sheet, which is the backdrop canvas.
  */
 export function visibleTiles(options: VisibleTilesOptions): VisibleTile[] {
   const {
     backdrop,
     layer,
-    mapWidth,
-    mapHeight,
+    frameWidth,
+    frameHeight,
+    sheetWidth,
+    sheetHeight,
     zoom = 1,
     offsetX = 0,
     offsetY = 0,
     pageZoom = 1,
     pixelRatio = 1,
   } = options;
-  if (!(mapWidth > 0) || !(mapHeight > 0) || !(zoom > 0)) {
+  if (
+    !(frameWidth > 0) ||
+    !(frameHeight > 0) ||
+    !(sheetWidth > 0) ||
+    !(sheetHeight > 0) ||
+    !(zoom > 0)
+  ) {
     return [];
   }
-  const z = pickTileZoom(backdrop, layer, mapWidth, zoom, pageZoom, pixelRatio);
+  // The sheet is centred in the frame, offset by the view and scaled around
+  // its centre. Find which part of the sheet (in zoom-1 CSS pixels) is inside
+  // the frame, then map it onto the backdrop canvas.
+  const left = frameWidth / 2 + offsetX - (sheetWidth * zoom) / 2;
+  const top = frameHeight / 2 + offsetY - (sheetHeight * zoom) / 2;
+  const sheetX0 = clamp(-left / zoom, 0, sheetWidth);
+  const sheetX1 = clamp((frameWidth - left) / zoom, 0, sheetWidth);
+  const sheetY0 = clamp(-top / zoom, 0, sheetHeight);
+  const sheetY1 = clamp((frameHeight - top) / zoom, 0, sheetHeight);
+  if (!(sheetX1 > sheetX0) || !(sheetY1 > sheetY0)) {
+    return [];
+  }
+  const canvasX0 = (sheetX0 / sheetWidth) * backdrop.width;
+  const canvasX1 = (sheetX1 / sheetWidth) * backdrop.width;
+  const canvasY0 = (sheetY0 / sheetHeight) * backdrop.height;
+  const canvasY1 = (sheetY1 / sheetHeight) * backdrop.height;
+
+  const z = pickTileZoom(backdrop, layer, sheetWidth, zoom, pageZoom, pixelRatio);
   // Tile size in backdrop canvas units (256 px at the reference zoom).
   const tileCanvas = 256 * 2 ** (backdrop.zoom - z);
   const offX = backdrop.xTileMin * 256;
   const offY = backdrop.yTileMin * 256;
-  const cssPerCanvasX = mapWidth / backdrop.width;
-  const cssPerCanvasY = mapHeight / backdrop.height;
-  const canvasX0 = Math.max(0, (-offsetX / zoom) / cssPerCanvasX);
-  const canvasX1 = Math.min(
-    backdrop.width,
-    ((mapWidth - offsetX) / zoom) / cssPerCanvasX,
-  );
-  const canvasY0 = Math.max(0, (-offsetY / zoom) / cssPerCanvasY);
-  const canvasY1 = Math.min(
-    backdrop.height,
-    ((mapHeight - offsetY) / zoom) / cssPerCanvasY,
-  );
-  if (!(canvasX1 > canvasX0) || !(canvasY1 > canvasY0)) {
-    return [];
-  }
-
   const baseTxMin = Math.floor(offX / tileCanvas);
   const baseTxMax = Math.ceil(((backdrop.xTileMax + 1) * 256) / tileCanvas) - 1;
   const baseTyMin = Math.floor(offY / tileCanvas);
@@ -194,6 +210,9 @@ export function visibleTiles(options: VisibleTilesOptions): VisibleTile[] {
   const txMax = Math.min(baseTxMax, Math.floor((offX + canvasX1 - 1e-6) / tileCanvas));
   const tyMin = Math.max(baseTyMin, Math.floor((offY + canvasY0) / tileCanvas));
   const tyMax = Math.min(baseTyMax, Math.floor((offY + canvasY1 - 1e-6) / tileCanvas));
+  if (!(txMax >= txMin) || !(tyMax >= tyMin)) {
+    return [];
+  }
   const world = 2 ** z;
   const width = (tileCanvas / backdrop.width) * 100;
   const height = (tileCanvas / backdrop.height) * 100;
@@ -243,18 +262,27 @@ export function canvasPointToLonLat(
 export function yandexMapsLink(
   backdrop: StanyBackdrop,
   layer: MapLayer,
-  mapWidth: number,
-  mapHeight: number,
+  sheetWidth: number,
+  sheetHeight: number,
   view: MapViewTransform = { zoom: 1, x: 0, y: 0 },
   pageZoom = 1,
   pixelRatio = 1,
 ): string {
-  const width = mapWidth > 0 ? mapWidth : 1;
-  const height = mapHeight > 0 ? mapHeight : (width * backdrop.height) / backdrop.width;
+  const width = sheetWidth > 0 ? sheetWidth : 1;
+  const height = sheetHeight > 0 ? sheetHeight : (width * backdrop.height) / backdrop.width;
   const zoom = Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1;
-  const centerX = ((width / 2 - view.x) / zoom / width) * backdrop.width;
-  const centerY = ((height / 2 - view.y) / zoom / height) * backdrop.height;
-  const { lon, lat } = canvasPointToLonLat(centerX, centerY, backdrop);
-  const z = clamp(pickTileZoom(backdrop, layer, mapWidth, zoom, pageZoom, pixelRatio), 2, 21);
+  const offsetX = Number.isFinite(view.x) ? view.x : 0;
+  const offsetY = Number.isFinite(view.y) ? view.y : 0;
+  // The frame centre in zoom-1 sheet coordinates: the sheet centre sits at
+  // the frame centre shifted by the view offset, so the frame centre is half a
+  // sheet minus offset/zoom away from the sheet's top-left corner.
+  const centerX = clamp(width / 2 - offsetX / zoom, 0, width);
+  const centerY = clamp(height / 2 - offsetY / zoom, 0, height);
+  const { lon, lat } = canvasPointToLonLat(
+    (centerX / width) * backdrop.width,
+    (centerY / height) * backdrop.height,
+    backdrop,
+  );
+  const z = clamp(pickTileZoom(backdrop, layer, sheetWidth, zoom, pageZoom, pixelRatio), 2, 21);
   return `https://yandex.ru/maps/?ll=${lon.toFixed(6)}%2C${lat.toFixed(6)}&z=${z}`;
 }

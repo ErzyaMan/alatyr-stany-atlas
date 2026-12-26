@@ -23,10 +23,13 @@ import {
   MAP_ZOOM_STEP,
   centerOnContent,
   clampView,
+  fitMap,
+  framePointOnSheet,
   mapTransform,
   panBy,
   wheelZoomFactor,
   zoomAt,
+  type MapBounds,
   type MapView,
 } from '../lib/mapView';
 import {
@@ -110,11 +113,12 @@ function SectionHead() {
 }
 
 /**
- * «Станы»: interactive map of the Alatyr uyezd stans for the XVII c. books and the
- * 1st–3rd revisions. The base layer can be switched between live OSM, topo,
- * satellite and (with an API key) Yandex tiles; the saved OSM snapshot stays
- * underneath as the offline fallback. Approximate Voronoi borders, a legend and
- * a village list sit on top.
+ * «Станы»: full-screen interactive map of the Alatyr uyezd stans for the XVII c.
+ * books and the 1st–3rd revisions, styled after Yandex Maps. The map fills the
+ * screen; the 9:11 sheet is contain-fitted so every stan is visible at once and
+ * is zoomed/panned under floating panels. The base layer is picked in the
+ * «Слои» popover: live OSM, topo, satellite and (with an API key) Yandex tiles;
+ * the saved OSM snapshot stays underneath as the offline fallback.
  */
 export function StanySection() {
   const [data, setData] = useState<StanyData | null>(null);
@@ -125,11 +129,13 @@ export function StanySection() {
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null);
   const [mapNode, setMapNode] = useState<HTMLDivElement | null>(null);
-  const [mapWidth, setMapWidth] = useState(0);
+  const [frame, setFrame] = useState({ width: 0, height: 0 });
   const [pageZoom, setPageZoom] = useState(1);
   const [pixelRatio, setPixelRatio] = useState(1);
   const [view, setView] = useState<MapView>(MAP_VIEW_IDENTITY);
   const [panning, setPanning] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const layers = useMemo(
     () => availableMapLayers(import.meta.env.VITE_YANDEX_MAPS_API_KEY),
     [],
@@ -143,6 +149,7 @@ export function StanySection() {
   const suppressClickRef = useRef(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const panelRef = useRef<HTMLElement | null>(null);
+  const layersRef = useRef<HTMLDivElement | null>(null);
   viewRef.current = view;
 
   useEffect(() => {
@@ -167,7 +174,13 @@ export function StanySection() {
     if (mapNode === null) {
       return undefined;
     }
-    const update = () => setMapWidth(mapNode.clientWidth);
+    const update = () => {
+      const width = mapNode.clientWidth;
+      const height = mapNode.clientHeight;
+      setFrame((previous) =>
+        previous.width === width && previous.height === height ? previous : { width, height },
+      );
+    };
     update();
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', update);
@@ -222,6 +235,31 @@ export function StanySection() {
     };
   }, []);
 
+  // Close the «Слои» popover on an outside press or Escape.
+  useEffect(() => {
+    if (!layersOpen) {
+      return undefined;
+    }
+    const onPointerDown = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Node && layersRef.current?.contains(target)) {
+        return;
+      }
+      setLayersOpen(false);
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLayersOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [layersOpen]);
+
   const revision = useMemo(
     () => (data ? data.revisions.find((r) => r.year === year) ?? pickDefaultRevision(data) : null),
     [data, year],
@@ -239,19 +277,34 @@ export function StanySection() {
     [data],
   );
   const backdrop = data?.backdrop ?? null;
+  const fit = useMemo(
+    () =>
+      backdrop === null
+        ? { width: 0, height: 0, scale: 0 }
+        : fitMap(backdrop.width, backdrop.height, frame.width, frame.height),
+    [backdrop, frame],
+  );
+  const bounds = useMemo<MapBounds>(
+    () => ({
+      frameWidth: frame.width,
+      frameHeight: frame.height,
+      contentWidth: fit.width,
+      contentHeight: fit.height,
+    }),
+    [frame, fit],
+  );
   // Canvas units per CSS pixel: keeps SVG markers, labels and hit targets at a
-  // constant on-screen size while the map itself zooms (and counter-scales the
+  // constant on-screen size while the sheet zooms (and counter-scales the
   // browser pinch-zoom as well).
   const mapZoom = pageZoom * view.zoom;
-  const unit = backdrop !== null && mapWidth > 0 ? markerUnit(backdrop.width, mapWidth, mapZoom) : 1.5;
+  const unit = backdrop !== null && fit.width > 0 ? markerUnit(backdrop.width, fit.width, mapZoom) : 1.5;
 
   useEffect(() => {
-    if (mapNode === null || backdrop === null) {
+    if (!(bounds.contentWidth > 0) || !(bounds.contentHeight > 0)) {
       return;
     }
-    const rect = mapNode.getBoundingClientRect();
-    setView((previous) => clampView(previous, rect.width, rect.height));
-  }, [mapNode, mapWidth, backdrop]);
+    setView((previous) => clampView(previous, bounds));
+  }, [bounds]);
 
   useEffect(() => {
     if (mapNode === null) {
@@ -270,13 +323,16 @@ export function StanySection() {
       if (factor === 1) {
         return;
       }
-      const px = event.clientX - rect.left;
-      const py = event.clientY - rect.top;
-      setView((previous) => zoomAt(previous, factor, px, py, rect.width, rect.height));
+      const localX = event.clientX - rect.left;
+      const localY = event.clientY - rect.top;
+      const onSheet = framePointOnSheet(localX, localY, viewRef.current, bounds);
+      const px = onSheet ? localX : rect.width / 2;
+      const py = onSheet ? localY : rect.height / 2;
+      setView((previous) => zoomAt(previous, factor, px, py, bounds));
     };
     mapNode.addEventListener('wheel', onWheel, { passive: false });
     return () => mapNode.removeEventListener('wheel', onWheel);
-  }, [mapNode]);
+  }, [mapNode, bounds]);
 
   const selectRevision = (nextYear: number) => {
     setYear(nextYear);
@@ -292,6 +348,7 @@ export function StanySection() {
     setStanId(nextStanId);
     setSelection(null);
     setSelectedBoundaryId(null);
+    setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
     }
@@ -299,6 +356,7 @@ export function StanySection() {
 
   const selectVillage = (nextStanId: string, key: string) => {
     setSelectedBoundaryId(null);
+    setSheetOpen(true);
     if (revision === null) {
       return;
     }
@@ -322,6 +380,7 @@ export function StanySection() {
 
   const selectPart = (settlement: StanySettlement, partId: string | null) => {
     setSelectedBoundaryId(null);
+    setSheetOpen(true);
     if (partId === null) {
       setSelection({ settlementId: settlement.id, part: null, villageKey: null });
       return;
@@ -339,6 +398,7 @@ export function StanySection() {
 
   const openRecord = (record: SettlementRecord) => {
     setSelectedBoundaryId(null);
+    setSheetOpen(true);
     setYear(record.year);
     setStanId(record.stanId);
     setSelection({
@@ -351,6 +411,7 @@ export function StanySection() {
   const selectBoundary = (boundary: StanyBoundary) => {
     setSelection(null);
     setSelectedBoundaryId(boundary.id);
+    setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
     }
@@ -366,18 +427,18 @@ export function StanySection() {
   const mapFrame = () => (mapNode === null ? null : mapNode.getBoundingClientRect());
 
   const zoomMapBy = (factor: number) => {
-    const rect = mapFrame();
-    if (rect === null || rect.width <= 0 || rect.height <= 0) {
+    if (!(bounds.frameWidth > 0) || !(bounds.frameHeight > 0)) {
       return;
     }
     setView((previous) =>
-      zoomAt(previous, factor, rect.width / 2, rect.height / 2, rect.width, rect.height),
+      zoomAt(previous, factor, bounds.frameWidth / 2, bounds.frameHeight / 2, bounds),
     );
   };
 
   const resetMapView = () => setView(MAP_VIEW_IDENTITY);
 
   const chooseLayer = (nextId: MapLayerId) => {
+    setLayersOpen(false);
     if (nextId === layerId) {
       return;
     }
@@ -402,14 +463,23 @@ export function StanySection() {
     }
     const rect = mapFrame();
     const current = viewRef.current;
-    if (rect === null || rect.width <= 0 || rect.height <= 0 || current.zoom <= 1) {
+    if (
+      rect === null ||
+      rect.width <= 0 ||
+      rect.height <= 0 ||
+      current.zoom <= 1 ||
+      !(bounds.contentWidth > 0) ||
+      !(bounds.contentHeight > 0)
+    ) {
       return;
     }
     const point = projectToCanvas(village.lon as number, village.lat as number, backdrop);
-    const contentX = (point.x / backdrop.width) * rect.width;
-    const contentY = (point.y / backdrop.height) * rect.height;
-    const screenX = current.x + contentX * current.zoom;
-    const screenY = current.y + contentY * current.zoom;
+    const sheetX = (point.x / backdrop.width) * bounds.contentWidth;
+    const sheetY = (point.y / backdrop.height) * bounds.contentHeight;
+    const screenX =
+      rect.width / 2 + current.x + (sheetX - bounds.contentWidth / 2) * current.zoom;
+    const screenY =
+      rect.height / 2 + current.y + (sheetY - bounds.contentHeight / 2) * current.zoom;
     const margin = 32;
     if (
       screenX < margin ||
@@ -417,7 +487,7 @@ export function StanySection() {
       screenY < margin ||
       screenY > rect.height - margin
     ) {
-      setView(centerOnContent(current, contentX, contentY, rect.width, rect.height));
+      setView(centerOnContent(current, sheetX, sheetY, bounds));
     }
   };
 
@@ -425,12 +495,8 @@ export function StanySection() {
     if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
-    const target = event.target;
     // A fresh gesture clears any drag/pinch click suppression left by the previous gesture.
     suppressClickRef.current = false;
-    if (target instanceof Element && target.closest('.stany-map-controls') !== null) {
-      return;
-    }
     const rect = mapFrame();
     if (rect === null || rect.width <= 0 || rect.height <= 0) {
       return;
@@ -507,19 +573,22 @@ export function StanySection() {
         MAP_ZOOM_MAX,
         Math.max(MAP_ZOOM_MIN, gesture.startView.zoom * (distance / gesture.startDistance)),
       );
+      const halfW = bounds.contentWidth / 2;
+      const halfH = bounds.contentHeight / 2;
       const startLocalX = gesture.startMidX - rect.left;
       const startLocalY = gesture.startMidY - rect.top;
-      const contentX = (startLocalX - gesture.startView.x) / gesture.startView.zoom;
-      const contentY = (startLocalY - gesture.startView.y) / gesture.startView.zoom;
+      const contentX =
+        halfW + (startLocalX - bounds.frameWidth / 2 - gesture.startView.x) / gesture.startView.zoom;
+      const contentY =
+        halfH + (startLocalY - bounds.frameHeight / 2 - gesture.startView.y) / gesture.startView.zoom;
       setView(
         clampView(
           {
             zoom,
-            x: midX - rect.left - contentX * zoom,
-            y: midY - rect.top - contentY * zoom,
+            x: midX - rect.left - bounds.frameWidth / 2 - (contentX - halfW) * zoom,
+            y: midY - rect.top - bounds.frameHeight / 2 - (contentY - halfH) * zoom,
           },
-          rect.width,
-          rect.height,
+          bounds,
         ),
       );
       return;
@@ -532,7 +601,7 @@ export function StanySection() {
       }
       if (gesture.moved) {
         capturePointers();
-        setView(panBy(gesture.startView, dx, dy, rect.width, rect.height));
+        setView(panBy(gesture.startView, dx, dy, bounds));
       }
     }
   };
@@ -580,7 +649,7 @@ export function StanySection() {
     const target = event.target;
     if (
       target instanceof Element &&
-      target.closest('.stany-dot-group, .stany-boundary-group, .stany-map-controls') !== null
+      target.closest('.stany-dot-group, .stany-boundary-group') !== null
     ) {
       return;
     }
@@ -588,39 +657,39 @@ export function StanySection() {
     if (rect === null || rect.width <= 0 || rect.height <= 0) {
       return;
     }
-    const px = event.clientX - rect.left;
-    const py = event.clientY - rect.top;
-    setView((previous) => zoomAt(previous, MAP_ZOOM_STEP, px, py, rect.width, rect.height));
+    const localX = event.clientX - rect.left;
+    const localY = event.clientY - rect.top;
+    const onSheet = framePointOnSheet(localX, localY, viewRef.current, bounds);
+    const px = onSheet ? localX : rect.width / 2;
+    const py = onSheet ? localY : rect.height / 2;
+    setView((previous) => zoomAt(previous, MAP_ZOOM_STEP, px, py, bounds));
   };
 
   const onMapKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) {
       return;
     }
-    const rect = mapFrame();
-    if (rect === null || rect.width <= 0 || rect.height <= 0) {
+    if (!(bounds.frameWidth > 0) || !(bounds.frameHeight > 0)) {
       return;
     }
     const step = 48;
+    const centerX = bounds.frameWidth / 2;
+    const centerY = bounds.frameHeight / 2;
     let handled = true;
     if (event.key === '+' || event.key === '=') {
-      setView((previous) =>
-        zoomAt(previous, MAP_ZOOM_STEP, rect.width / 2, rect.height / 2, rect.width, rect.height),
-      );
+      setView((previous) => zoomAt(previous, MAP_ZOOM_STEP, centerX, centerY, bounds));
     } else if (event.key === '-' || event.key === '_') {
-      setView((previous) =>
-        zoomAt(previous, 1 / MAP_ZOOM_STEP, rect.width / 2, rect.height / 2, rect.width, rect.height),
-      );
+      setView((previous) => zoomAt(previous, 1 / MAP_ZOOM_STEP, centerX, centerY, bounds));
     } else if (event.key === '0') {
       resetMapView();
     } else if (event.key === 'ArrowLeft') {
-      setView((previous) => panBy(previous, step, 0, rect.width, rect.height));
+      setView((previous) => panBy(previous, step, 0, bounds));
     } else if (event.key === 'ArrowRight') {
-      setView((previous) => panBy(previous, -step, 0, rect.width, rect.height));
+      setView((previous) => panBy(previous, -step, 0, bounds));
     } else if (event.key === 'ArrowUp') {
-      setView((previous) => panBy(previous, 0, step, rect.width, rect.height));
+      setView((previous) => panBy(previous, 0, step, bounds));
     } else if (event.key === 'ArrowDown') {
-      setView((previous) => panBy(previous, 0, -step, rect.width, rect.height));
+      setView((previous) => panBy(previous, 0, -step, bounds));
     } else {
       handled = false;
     }
@@ -652,27 +721,33 @@ export function StanySection() {
     tabRefs.current[nextIndex]?.focus();
   };
 
-  const mapHeight =
-    backdrop !== null && mapWidth > 0 ? (mapWidth * backdrop.height) / backdrop.width : 0;
-  // Only tiles that intersect the current view are requested. The tile zoom is
-  // recalculated from map width, view zoom, browser pinch zoom and DPR, so labels
-  // stay crisp on the visitor's screen instead of being upscaled from z11.
+  // Only tiles that intersect the visible part of the sheet are requested. The
+  // tile zoom follows the on-screen sheet width, view zoom, browser pinch zoom
+  // and DPR, so labels stay crisp instead of being upscaled from z11.
   const tiles = useMemo(() => {
-    if (backdrop === null || mapWidth <= 0 || mapHeight <= 0) {
+    if (
+      backdrop === null ||
+      !(bounds.frameWidth > 0) ||
+      !(bounds.frameHeight > 0) ||
+      !(bounds.contentWidth > 0) ||
+      !(bounds.contentHeight > 0)
+    ) {
       return [];
     }
     return visibleTiles({
       backdrop,
       layer: activeLayer,
-      mapWidth,
-      mapHeight,
+      frameWidth: bounds.frameWidth,
+      frameHeight: bounds.frameHeight,
+      sheetWidth: bounds.contentWidth,
+      sheetHeight: bounds.contentHeight,
       zoom: view.zoom,
       offsetX: view.x,
       offsetY: view.y,
       pageZoom,
       pixelRatio,
     });
-  }, [backdrop, activeLayer, mapWidth, mapHeight, view.zoom, view.x, view.y, pageZoom, pixelRatio]);
+  }, [backdrop, activeLayer, bounds, view.zoom, view.x, view.y, pageZoom, pixelRatio]);
 
   const placed = useMemo(() => {
     if (!stan || !backdrop) {
@@ -741,7 +816,7 @@ export function StanySection() {
   if (error !== null) {
     return (
       <section className="app-section stany-section" aria-label="Станы">
-        <div className="stany-inner">
+        <div className="stany-inner stany-inner--state">
           <SectionHead />
           <p role="alert" className="stany-message stany-message--error">
             Не удалось загрузить карту станов: {error}
@@ -754,7 +829,7 @@ export function StanySection() {
   if (data === null || revision === null || stan === null || backdrop === null) {
     return (
       <section className="app-section stany-section" aria-label="Станы">
-        <div className="stany-inner">
+        <div className="stany-inner stany-inner--state">
           <SectionHead />
           <p role="status" className="stany-message">
             Загрузка карты…
@@ -784,7 +859,15 @@ export function StanySection() {
   const fallbackVisible = tiles.length === 0 || allTilesFailed;
   const yandexHref =
     activeLayer.yandex === true && !fallbackVisible
-      ? yandexMapsLink(backdrop, activeLayer, mapWidth, mapHeight, view, pageZoom, pixelRatio)
+      ? yandexMapsLink(
+          backdrop,
+          activeLayer,
+          fit.width,
+          fit.height,
+          view,
+          pageZoom,
+          pixelRatio,
+        )
       : null;
   const attributionHref = fallbackVisible ? OSM_COPYRIGHT_URL : activeLayer.attributionUrl;
   const attributionText = fallbackVisible
@@ -832,546 +915,609 @@ export function StanySection() {
   return (
     <section className="app-section stany-section" aria-label="Станы">
       <div className="stany-inner">
-        <div className="stany-top">
-          <SectionHead />
-
-          <div className="stany-tabs" role="tablist" aria-label="Годы">
-            {data.revisions.map((rev, index) => {
-              const selected = rev.id === revision.id;
-              return (
-                <button
-                  key={rev.id}
-                  ref={(node) => {
-                    tabRefs.current[index] = node;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`stany-tab-${rev.id}`}
-                  aria-selected={selected}
-                  aria-controls="stany-tabpanel"
-                  tabIndex={selected ? 0 : -1}
-                  className={`stany-tab${selected ? ' is-selected' : ''}`}
-                  title={rev.label}
-                  onClick={() => selectRevision(rev.year)}
-                  onKeyDown={(event) => onTabKeyDown(event, index)}
-                >
-                  {rev.tabLabel}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="stany-layout">
+        <div className={`stany-layout${yandexHref !== null ? ' has-yandex' : ''}`}>
           <div className="stany-map-card">
-            <div className="stany-map-layers" role="group" aria-label="Подложка карты">
-              <span className="stany-map-layers__label" aria-hidden="true">
-                Подложка
-              </span>
-              <div className="stany-map-layers__options">
-                {layers.map((layer) => {
-                  const selected = layer.id === activeLayer.id;
-                  return (
-                    <button
-                      key={layer.id}
-                      type="button"
-                      className={`stany-map-layers__btn${selected ? ' is-selected' : ''}`}
-                      aria-pressed={selected}
-                      title={layer.title}
-                      onClick={() => chooseLayer(layer.id)}
-                    >
-                      {layer.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {allTilesFailed && (
-                <span className="stany-map-layers__status" role="status">
-                  Сервер подложки недоступен — показан сохранённый снимок OSM.
-                </span>
-              )}
-            </div>
-
-            <div className="stany-map-wrap">
-            <div
-              className={`stany-map${view.zoom > 1 ? ' is-zoomed' : ''}${panning ? ' is-panning' : ''}`}
-              ref={setMapNode}
-              style={{ '--stany-inv-zoom': 1 / mapZoom } as CSSProperties}
-              tabIndex={0}
-              role="application"
-              aria-label={`Интерактивная карта станов: ${revision.label}. Стрелки — сдвиг, плюс и минус — масштаб, 0 — сброс.`}
-              onPointerDown={onMapPointerDown}
-              onPointerMove={onMapPointerMove}
-              onPointerUp={onMapPointerEnd}
-              onPointerCancel={onMapPointerEnd}
-              onClickCapture={onMapClickCapture}
-              onDoubleClick={onMapDoubleClick}
-              onKeyDown={onMapKeyDown}
-            >
+            <div className={`stany-map-wrap${yandexHref !== null ? ' has-yandex' : ''}`}>
               <div
-                className="stany-map__viewport"
-                style={{ transform: mapTransform(view) }}
+                className={`stany-map${view.zoom > 1 ? ' is-zoomed' : ''}${panning ? ' is-panning' : ''}`}
+                ref={setMapNode}
+                style={{ '--stany-inv-zoom': 1 / mapZoom } as CSSProperties}
+                tabIndex={0}
+                role="application"
+                aria-label={`Интерактивная карта станов: ${revision.label}. Стрелки — сдвиг, плюс и минус — масштаб, 0 — сброс.`}
+                onPointerDown={onMapPointerDown}
+                onPointerMove={onMapPointerMove}
+                onPointerUp={onMapPointerEnd}
+                onPointerCancel={onMapPointerEnd}
+                onClickCapture={onMapClickCapture}
+                onDoubleClick={onMapDoubleClick}
+                onKeyDown={onMapKeyDown}
               >
-              <div
-                className="stany-map__basemap"
-                aria-hidden="true"
-                style={{ opacity: BACKDROP_OPACITY }}
-              >
-                <img
-                  className="stany-map__fallback"
-                  src={`${baseUrl}${backdrop.image}`}
-                  alt=""
-                  draggable={false}
-                />
-                {tiles.length > 0 && (
-                  <div className="stany-map__tiles">
-                    {tiles.map((tile) =>
-                      failedTiles.has(tile.key) ? null : (
-                        <img
-                          key={tile.key}
-                          className="stany-map__tile"
-                          src={tile.url}
-                          alt=""
-                          draggable={false}
-                          decoding="async"
-                          style={{
-                            left: `${tile.left}%`,
-                            top: `${tile.top}%`,
-                            width: `${tile.width}%`,
-                            height: `${tile.height}%`,
-                          }}
-                          onLoad={(event) => event.currentTarget.classList.add('is-loaded')}
-                          onError={() => onTileError(tile.key)}
-                        />
-                      ),
+                <div
+                  className="stany-map__viewport"
+                  style={{
+                    width: fit.width,
+                    height: fit.height,
+                    marginLeft: -fit.width / 2,
+                    marginTop: -fit.height / 2,
+                    transform: mapTransform(view),
+                  }}
+                >
+                  <div
+                    className="stany-map__basemap"
+                    aria-hidden="true"
+                    style={{ opacity: BACKDROP_OPACITY }}
+                  >
+                    <img
+                      className="stany-map__fallback"
+                      src={`${baseUrl}${backdrop.image}`}
+                      alt=""
+                      draggable={false}
+                    />
+                    {tiles.length > 0 && (
+                      <div className="stany-map__tiles">
+                        {tiles.map((tile) =>
+                          failedTiles.has(tile.key) ? null : (
+                            <img
+                              key={tile.key}
+                              className="stany-map__tile"
+                              src={tile.url}
+                              alt=""
+                              draggable={false}
+                              decoding="async"
+                              style={{
+                                left: `${tile.left}%`,
+                                top: `${tile.top}%`,
+                                width: `${tile.width}%`,
+                                height: `${tile.height}%`,
+                              }}
+                              onLoad={(event) => event.currentTarget.classList.add('is-loaded')}
+                              onError={() => onTileError(tile.key)}
+                            />
+                          ),
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
-              </div>
 
-              <svg
-                viewBox={`0 0 ${w} ${h}`}
-                preserveAspectRatio="none"
-                className="stany-map__svg"
-                role="group"
-                aria-label={`Карта станов: ${revision.label}`}
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                {revision.stany.map((item) => {
-                  const selected = item.id === stan.id;
-                  return (
-                    <g key={`cells-${item.id}`}>
-                      {item.cells.map((cell, index) => {
-                        const d = polygonToPath(cell, backdrop);
-                        return d === '' ? null : (
-                          <path
-                            key={`cell-${index}`}
-                            d={d}
-                            fill={item.color}
-                            className={`stany-cell${selected ? ' is-selected' : ''}`}
-                            onClick={() => selectStan(item.id)}
-                          />
-                        );
-                      })}
-                    </g>
-                  );
-                })}
-
-                {revision.stany.map((item) => {
-                  const selected = item.id === stan.id;
-                  return (
-                    <g key={`borders-${item.id}`}>
-                      {item.borders.map((line, index) => {
-                        const d = polylineToPath(line, backdrop);
-                        return d === '' ? null : (
-                          <path
-                            key={`border-${index}`}
-                            d={d}
-                            className={`stany-border${selected ? ' is-selected' : ''}`}
-                            stroke={item.color}
-                          />
-                        );
-                      })}
-                    </g>
-                  );
-                })}
-
-                {visibleBoundaries.map((boundary) => (
-                  <g
-                    key={boundary.id}
-                    className={`stany-boundary-group${selectedBoundaryId === boundary.id ? ' is-selected' : ''}`}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Межа: ${boundary.title} (реконструкция)`}
-                    aria-pressed={selectedBoundaryId === boundary.id}
-                    onClick={() => selectBoundary(boundary)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        selectBoundary(boundary);
-                      }
-                    }}
+                  <svg
+                    viewBox={`0 0 ${w} ${h}`}
+                    preserveAspectRatio="none"
+                    className="stany-map__svg"
+                    role="group"
+                    aria-label={`Карта станов: ${revision.label}`}
+                    xmlns="http://www.w3.org/2000/svg"
                   >
-                    {boundary.polygons.map((polygon, index) => {
-                      const d = polygonToPath(polygon, backdrop);
-                      if (d === '') {
-                        return null;
-                      }
+                    {revision.stany.map((item) => {
+                      const selected = item.id === stan.id;
                       return (
-                        <g key={`boundary-${boundary.id}-${index}`}>
-                          <path
-                            className="stany-boundary__fill"
-                            d={d}
-                          />
-                          <path
-                            className="stany-boundary__line"
-                            d={d}
-                          />
-                          <path
-                            className="stany-boundary__hit"
-                            d={d}
-                          />
+                        <g key={`cells-${item.id}`}>
+                          {item.cells.map((cell, index) => {
+                            const d = polygonToPath(cell, backdrop);
+                            return d === '' ? null : (
+                              <path
+                                key={`cell-${index}`}
+                                d={d}
+                                fill={item.color}
+                                className={`stany-cell${selected ? ' is-selected' : ''}`}
+                                onClick={() => selectStan(item.id)}
+                              />
+                            );
+                          })}
                         </g>
                       );
                     })}
-                  </g>
-                ))}
 
-                {revision.stany.map((item) => {
-                  const selected = item.id === stan.id;
-                  return (
-                    <g key={`dots-${item.id}`}>
-                      {item.villages.map((village, index) => {
-                        if (!isPlaced(village)) {
-                          return null;
-                        }
-                        const point = projectToCanvas(village.lon as number, village.lat as number, backdrop);
-                        const key = `${item.id}:${index}`;
-                        return (
-                          <g
-                            key={key}
-                            className="stany-dot-group"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              const synthetic =
-                                event.clientX === 0 && event.clientY === 0;
-                              const hit = synthetic
-                                ? null
-                                : villageAt(
-                                    event.clientX,
-                                    event.clientY,
-                                    event.currentTarget.ownerSVGElement,
-                                  );
-                              selectVillage(hit?.stanId ?? item.id, hit?.key ?? key);
-                            }}
-                          >
-                            <title>{village.name}</title>
-                            <circle
-                              className="stany-dot-hit"
-                              cx={point.x}
-                              cy={point.y}
-                              r={DOT_HIT_RADIUS_PX * unit}
-                            />
-                            <circle
-                              className={`stany-dot${activeKey === key ? ' is-active' : ''}`}
-                              cx={point.x}
-                              cy={point.y}
-                              r={(selected ? DOT_RADIUS_SELECTED_PX : DOT_RADIUS_PX) * unit}
-                              fill={item.color}
-                            />
-                          </g>
-                        );
-                      })}
-                    </g>
-                  );
-                })}
+                    {revision.stany.map((item) => {
+                      const selected = item.id === stan.id;
+                      return (
+                        <g key={`borders-${item.id}`}>
+                          {item.borders.map((line, index) => {
+                            const d = polylineToPath(line, backdrop);
+                            return d === '' ? null : (
+                              <path
+                                key={`border-${index}`}
+                                d={d}
+                                className={`stany-border${selected ? ' is-selected' : ''}`}
+                                stroke={item.color}
+                              />
+                            );
+                          })}
+                        </g>
+                      );
+                    })}
 
-                {placed.map(({ key, village }) => {
-                  const label = labels[key];
-                  if (!label) {
-                    return null;
-                  }
-                  return (
-                    <text
-                      key={`label-${key}`}
-                      className="stany-label"
-                      x={label.x}
-                      y={label.y}
-                      textAnchor={label.anchor}
-                      dominantBaseline="middle"
-                      fontSize={LABEL_FONT_PX * unit}
-                      strokeWidth={3 * unit}
-                    >
-                      {village.name}
-                    </text>
-                  );
-                })}
+                    {visibleBoundaries.map((boundary) => (
+                      <g
+                        key={boundary.id}
+                        className={`stany-boundary-group${selectedBoundaryId === boundary.id ? ' is-selected' : ''}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Межа: ${boundary.title} (реконструкция)`}
+                        aria-pressed={selectedBoundaryId === boundary.id}
+                        onClick={() => selectBoundary(boundary)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            selectBoundary(boundary);
+                          }
+                        }}
+                      >
+                        {boundary.polygons.map((polygon, index) => {
+                          const d = polygonToPath(polygon, backdrop);
+                          if (d === '') {
+                            return null;
+                          }
+                          return (
+                            <g key={`boundary-${boundary.id}-${index}`}>
+                              <path
+                                className="stany-boundary__fill"
+                                d={d}
+                              />
+                              <path
+                                className="stany-boundary__line"
+                                d={d}
+                              />
+                              <path
+                                className="stany-boundary__hit"
+                                d={d}
+                              />
+                            </g>
+                          );
+                        })}
+                      </g>
+                    ))}
 
-                {activeItem && (
-                  <g className="stany-halo-group">
-                    <circle
-                      className="stany-halo-ring"
-                      cx={activeItem.x}
-                      cy={activeItem.y}
-                      r={HALO_RADIUS_PX * unit}
-                    />
-                    <circle
-                      className="stany-halo"
-                      cx={activeItem.x}
-                      cy={activeItem.y}
-                      r={HALO_RADIUS_PX * unit}
-                    />
-                  </g>
-                )}
-              </svg>
+                    {revision.stany.map((item) => {
+                      const selected = item.id === stan.id;
+                      return (
+                        <g key={`dots-${item.id}`}>
+                          {item.villages.map((village, index) => {
+                            if (!isPlaced(village)) {
+                              return null;
+                            }
+                            const point = projectToCanvas(village.lon as number, village.lat as number, backdrop);
+                            const key = `${item.id}:${index}`;
+                            return (
+                              <g
+                                key={key}
+                                className="stany-dot-group"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  const synthetic =
+                                    event.clientX === 0 && event.clientY === 0;
+                                  const hit = synthetic
+                                    ? null
+                                    : villageAt(
+                                        event.clientX,
+                                        event.clientY,
+                                        event.currentTarget.ownerSVGElement,
+                                      );
+                                  selectVillage(hit?.stanId ?? item.id, hit?.key ?? key);
+                                }}
+                              >
+                                <title>{village.name}</title>
+                                <circle
+                                  className="stany-dot-hit"
+                                  cx={point.x}
+                                  cy={point.y}
+                                  r={DOT_HIT_RADIUS_PX * unit}
+                                />
+                                <circle
+                                  className={`stany-dot${activeKey === key ? ' is-active' : ''}`}
+                                  cx={point.x}
+                                  cy={point.y}
+                                  r={(selected ? DOT_RADIUS_SELECTED_PX : DOT_RADIUS_PX) * unit}
+                                  fill={item.color}
+                                />
+                              </g>
+                            );
+                          })}
+                        </g>
+                      );
+                    })}
 
-              <div className="stany-regions" aria-hidden="true">
-                {stanLabels.map((label) => (
-                  <span
-                    key={label.id}
-                    className="stany-region"
-                    style={{
-                      left: `clamp(58px, ${label.left}%, calc(100% - 58px))`,
-                      top: `clamp(16px, ${label.top}%, calc(100% - var(--stany-region-bottom, 40px)))`,
-                      borderColor: label.color,
-                    }}
+                    {placed.map(({ key, village }) => {
+                      const label = labels[key];
+                      if (!label) {
+                        return null;
+                      }
+                      return (
+                        <text
+                          key={`label-${key}`}
+                          className="stany-label"
+                          x={label.x}
+                          y={label.y}
+                          textAnchor={label.anchor}
+                          dominantBaseline="middle"
+                          fontSize={LABEL_FONT_PX * unit}
+                          strokeWidth={3 * unit}
+                        >
+                          {village.name}
+                        </text>
+                      );
+                    })}
+
+                    {activeItem && (
+                      <g className="stany-halo-group">
+                        <circle
+                          className="stany-halo-ring"
+                          cx={activeItem.x}
+                          cy={activeItem.y}
+                          r={HALO_RADIUS_PX * unit}
+                        />
+                        <circle
+                          className="stany-halo"
+                          cx={activeItem.x}
+                          cy={activeItem.y}
+                          r={HALO_RADIUS_PX * unit}
+                        />
+                      </g>
+                    )}
+                  </svg>
+
+                  <div className="stany-regions" aria-hidden="true">
+                    {stanLabels.map((label) => (
+                      <span
+                        key={label.id}
+                        className="stany-region"
+                        style={{
+                          left: `clamp(58px, ${label.left}%, calc(100% - 58px))`,
+                          top: `clamp(16px, ${label.top}%, calc(100% - var(--stany-region-bottom, 40px)))`,
+                          borderColor: label.color,
+                        }}
+                      >
+                        {label.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="stany-map-rail">
+                <div className="stany-map-layers-anchor" ref={layersRef}>
+                  <button
+                    type="button"
+                    className="stany-map-layers-toggle"
+                    aria-haspopup="true"
+                    aria-expanded={layersOpen}
+                    aria-controls="stany-map-layers"
+                    onClick={() => setLayersOpen((open) => !open)}
                   >
-                    {label.name}
-                  </span>
-                ))}
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path
+                        d="M12 3 2.8 7.8 12 12.6l9.2-4.8L12 3Z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="m2.8 12.2 9.2 4.8 9.2-4.8"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path
+                        d="m2.8 16.4 9.2 4.8 9.2-4.8"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    Слои
+                  </button>
+                  {layersOpen && (
+                    <div
+                      className="stany-map-layers"
+                      id="stany-map-layers"
+                      role="group"
+                      aria-label="Подложка карты"
+                    >
+                      <span className="stany-map-layers__label" aria-hidden="true">
+                        Подложка
+                      </span>
+                      <div className="stany-map-layers__options">
+                        {layers.map((layer) => {
+                          const selected = layer.id === activeLayer.id;
+                          return (
+                            <button
+                              key={layer.id}
+                              type="button"
+                              className={`stany-map-layers__btn${selected ? ' is-selected' : ''}`}
+                              aria-pressed={selected}
+                              title={layer.title}
+                              onClick={() => chooseLayer(layer.id)}
+                            >
+                              {layer.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="stany-map-controls" role="group" aria-label="Масштаб карты">
+                  <button
+                    type="button"
+                    className="stany-map-controls__btn"
+                    onClick={() => zoomMapBy(MAP_ZOOM_STEP)}
+                    disabled={view.zoom >= MAP_ZOOM_MAX - 1e-6}
+                    aria-label="Увеличить карту"
+                    title="Увеличить"
+                  >
+                    <span aria-hidden="true">+</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="stany-map-controls__btn stany-map-controls__reset"
+                    onClick={resetMapView}
+                    aria-label={`Сбросить масштаб, ${zoomPercent}%`}
+                    title="Сбросить масштаб"
+                  >
+                    <span aria-hidden="true">{zoomPercent}%</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="stany-map-controls__btn"
+                    onClick={() => zoomMapBy(1 / MAP_ZOOM_STEP)}
+                    disabled={view.zoom <= MAP_ZOOM_MIN + 1e-6}
+                    aria-label="Уменьшить карту"
+                    title="Уменьшить"
+                  >
+                    <span aria-hidden="true">−</span>
+                  </button>
+                </div>
               </div>
 
-              </div>
+              {allTilesFailed && (
+                <p className="stany-map-layers__status" role="status">
+                  Сервер подложки недоступен — показан сохранённый снимок OSM.
+                </p>
+              )}
 
-              <div className="stany-map-controls" role="group" aria-label="Масштаб карты">
-                <button
-                  type="button"
-                  className="stany-map-controls__btn"
-                  onClick={() => zoomMapBy(1 / MAP_ZOOM_STEP)}
-                  disabled={view.zoom <= MAP_ZOOM_MIN + 1e-6}
-                  aria-label="Уменьшить карту"
-                  title="Уменьшить"
+              {yandexHref !== null && (
+                <a
+                  className="stany-yandex-logo"
+                  href={YANDEX_MAPS_HOME_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <span aria-hidden="true">−</span>
-                </button>
-                <button
-                  type="button"
-                  className="stany-map-controls__btn stany-map-controls__reset"
-                  onClick={resetMapView}
-                  aria-label={`Сбросить масштаб, ${zoomPercent}%`}
-                  title="Сбросить масштаб"
+                  <img
+                    src={`${baseUrl}yandex/yandex-logo.svg`}
+                    alt="Яндекс"
+                    width={88}
+                    height={48}
+                    draggable={false}
+                  />
+                </a>
+              )}
+
+              <div className="stany-attribution">
+                <a
+                  className="stany-attribution__text"
+                  href={attributionHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  <span aria-hidden="true">{zoomPercent}%</span>
-                </button>
-                <button
-                  type="button"
-                  className="stany-map-controls__btn"
-                  onClick={() => zoomMapBy(MAP_ZOOM_STEP)}
-                  disabled={view.zoom >= MAP_ZOOM_MAX - 1e-6}
-                  aria-label="Увеличить карту"
-                  title="Увеличить"
-                >
-                  <span aria-hidden="true">+</span>
-                </button>
+                  {attributionText}
+                </a>
+                {yandexHref !== null && (
+                  <a
+                    className="stany-attribution__open"
+                    href={yandexHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Открыть в Картах
+                  </a>
+                )}
               </div>
 
               <span className="stany-map-hint" aria-hidden="true">
                 Колесо или щипок — масштаб · перетаскивание — сдвиг
               </span>
             </div>
-
-            {yandexHref !== null && (
-              <a
-                className="stany-yandex-logo"
-                href={YANDEX_MAPS_HOME_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <img
-                  src={`${baseUrl}yandex/yandex-logo.svg`}
-                  alt="Яндекс"
-                  width={88}
-                  height={48}
-                  draggable={false}
-                />
-              </a>
-            )}
-            <div
-              className={`stany-attribution${yandexHref !== null ? ' stany-attribution--yandex' : ''}`}
-            >
-              <a
-                className="stany-attribution__text"
-                href={attributionHref}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {attributionText}
-              </a>
-              {yandexHref !== null && (
-                <a
-                  className="stany-attribution__open"
-                  href={yandexHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Открыть в Картах
-                </a>
-              )}
-            </div>
-            </div>
           </div>
 
-          <div className="stany-side">
-            <div className="stany-legend" role="group" aria-label="Станы">
-              {revision.stany.map((item) => {
-                const selected = item.id === stan.id;
-                const itemPlaced = placedVillages(item).length;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`stany-legend__btn${selected ? ' is-selected' : ''}`}
-                    aria-pressed={selected}
-                    style={
-                      selected
-                        ? { borderColor: item.color, boxShadow: `inset 0 0 0 1px ${item.color}` }
-                        : undefined
-                    }
-                    onClick={() => selectStan(item.id)}
-                  >
-                    <span
-                      className="stany-legend__swatch"
-                      style={{ background: item.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="stany-legend__name">{item.name}</span>
-                    <span className="stany-legend__count">
-                      {itemPlaced}/{item.villages.length}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          <aside className={`stany-side${sheetOpen ? ' is-open' : ''}`} aria-label="Станы и деревни">
+            <div className="stany-top">
+              <SectionHead />
 
-            {revision.id === 'r1624' && (
               <button
                 type="button"
-                className={`stany-mezhii-toggle${showBoundaries ? ' is-on' : ''}`}
-                aria-pressed={showBoundaries}
-                onClick={toggleBoundaries}
+                className="stany-sheet-toggle"
+                aria-expanded={sheetOpen}
+                aria-controls="stany-side-scroll"
+                onClick={() => setSheetOpen((open) => !open)}
               >
-                <span className="stany-mezhii-toggle__swatch" aria-hidden="true" />
-                Межи 1624–26: схема ({boundaries.length})
+                {sheetOpen ? 'Свернуть' : 'Подробнее'}
               </button>
-            )}
 
-            <aside
-              className="stany-panel"
-              role="tabpanel"
-              id="stany-tabpanel"
-              aria-labelledby={`stany-tab-${revision.id}`}
-              ref={panelRef}
-            >
-              {revision.notice !== null && (
-                <p className="stany-layer-notice">{revision.notice}</p>
-              )}
-              <header className="stany-panel__head">
-                <h2 className="stany-panel__title">{stan.name}</h2>
-                <p className="stany-panel__stats">
-                  На карте {placedTotal} из {total}
-                </p>
-              </header>
-
-              {selectedBoundary !== null ? (
-                <StanyBoundaryCard
-                  boundary={selectedBoundary}
-                  onClose={() => setSelectedBoundaryId(null)}
-                />
-              ) : (
-                <>
-                  {selection !== null && activeSettlement !== null && (
-                    <StanySettlementCard
-                      mode="settlement"
-                      settlement={activeSettlement}
-                      records={recordsBySettlement.get(activeSettlement.id) ?? []}
-                      activePart={selection.part}
-                      activeYear={revision.year}
-                      activeKey={selection.villageKey}
-                      onClose={() => setSelection(null)}
-                      onSelectPart={(partId) => selectPart(activeSettlement, partId)}
-                      onOpenRecord={openRecord}
-                    />
-                  )}
-                  {selection !== null && activeSettlement === null && activeEntry !== null && (
-                    <StanySettlementCard
-                      mode="lost"
-                      entry={activeEntry}
-                      period={revision.period}
-                      onClose={() => setSelection(null)}
-                    />
-                  )}
-                </>
-              )}
-
-              <ol className="stany-villages">
-                {stan.villages.map((village, index) => {
-                  const key = `${stan.id}:${index}`;
-                  const active = activeKey === key;
-                  const statusLabel = STANY_STATUS_LABELS[village.status];
-                  const pagesLabel = villagePagesLabel(village);
-                  const settlement =
-                    village.settlement !== null ? settlementById.get(village.settlement) ?? null : null;
-                  const modern = villageAnnotation(village, settlement);
+              <div className="stany-tabs" role="tablist" aria-label="Годы">
+                {data.revisions.map((rev, index) => {
+                  const selected = rev.id === revision.id;
                   return (
-                    <li key={key}>
-                      <button
-                        type="button"
-                        className={`stany-village${active ? ' is-active' : ''}${village.status === 'lost' ? ' is-lost' : ''}`}
-                        aria-pressed={active}
-                        onClick={() => {
-                          revealVillageOnMap(village);
-                          selectVillage(stan.id, key);
-                        }}
-                      >
-                        <span className="stany-village__row">
-                          <span className="stany-village__name">{village.name}</span>
-                          {modern !== null && <span className="stany-village__modern">({modern})</span>}
-                          {statusLabel && <span className={`stany-village__badge stany-village__badge--${village.status}`}>{statusLabel}</span>}
-                          {village.afterCensus && (
-                            <span className="stany-village__badge stany-village__badge--after">
-                              после переписи
-                            </span>
-                          )}
-                        </span>
-                        <span className="stany-village__meta">
-                          {pagesLabel !== null && <span>{pagesLabel}</span>}
-                          {village.files !== null && <span>файлы {village.files}</span>}
-                        </span>
-                      </button>
-                    </li>
+                    <button
+                      key={rev.id}
+                      ref={(node) => {
+                        tabRefs.current[index] = node;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`stany-tab-${rev.id}`}
+                      aria-selected={selected}
+                      aria-controls="stany-tabpanel"
+                      tabIndex={selected ? 0 : -1}
+                      className={`stany-tab${selected ? ' is-selected' : ''}`}
+                      title={rev.label}
+                      onClick={() => selectRevision(rev.year)}
+                      onKeyDown={(event) => onTabKeyDown(event, index)}
+                    >
+                      {rev.tabLabel}
+                    </button>
                   );
                 })}
-              </ol>
-            </aside>
+              </div>
+            </div>
 
-            <footer className="stany-notes">
-              <p>{revision.label}</p>
-              <p>{revision.delo}</p>
-              {revision.note !== null && <p>{revision.note}</p>}
+            <div className="stany-side__scroll" id="stany-side-scroll">
+              <div className="stany-legend" role="group" aria-label="Станы">
+                {revision.stany.map((item) => {
+                  const selected = item.id === stan.id;
+                  const itemPlaced = placedVillages(item).length;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`stany-legend__btn${selected ? ' is-selected' : ''}`}
+                      aria-pressed={selected}
+                      style={
+                        selected
+                          ? { borderColor: item.color, boxShadow: `inset 0 0 0 1px ${item.color}` }
+                          : undefined
+                      }
+                      onClick={() => selectStan(item.id)}
+                    >
+                      <span
+                        className="stany-legend__swatch"
+                        style={{ background: item.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="stany-legend__name">{item.name}</span>
+                      <span className="stany-legend__count">
+                        {itemPlaced}/{item.villages.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
               {revision.id === 'r1624' && (
-                <p>
-                  Межи деревень — схема по словесному описанию межевых книг 1624–26 гг., а не архивная
-                  межа.
-                </p>
+                <button
+                  type="button"
+                  className={`stany-mezhii-toggle${showBoundaries ? ' is-on' : ''}`}
+                  aria-pressed={showBoundaries}
+                  onClick={toggleBoundaries}
+                >
+                  <span className="stany-mezhii-toggle__swatch" aria-hidden="true" />
+                  Межи 1624–26: схема ({boundaries.length})
+                </button>
               )}
-              <p>Границы станов — реконструкция по спискам деревень, а не архивная межа.</p>
-              <p>{backdrop.attribution}</p>
-              <p>
-                Подложка переключается над картой. Тайлы загружаются по сети; без сети показывается
-                сохранённый снимок OSM.
-              </p>
-            </footer>
-          </div>
+
+              <aside
+                className="stany-panel"
+                role="tabpanel"
+                id="stany-tabpanel"
+                aria-labelledby={`stany-tab-${revision.id}`}
+                ref={panelRef}
+              >
+                {revision.notice !== null && (
+                  <p className="stany-layer-notice">{revision.notice}</p>
+                )}
+                <header className="stany-panel__head">
+                  <h2 className="stany-panel__title">{stan.name}</h2>
+                  <p className="stany-panel__stats">
+                    На карте {placedTotal} из {total}
+                  </p>
+                </header>
+
+                {selectedBoundary !== null ? (
+                  <StanyBoundaryCard
+                    boundary={selectedBoundary}
+                    onClose={() => setSelectedBoundaryId(null)}
+                  />
+                ) : (
+                  <>
+                    {selection !== null && activeSettlement !== null && (
+                      <StanySettlementCard
+                        mode="settlement"
+                        settlement={activeSettlement}
+                        records={recordsBySettlement.get(activeSettlement.id) ?? []}
+                        activePart={selection.part}
+                        activeYear={revision.year}
+                        activeKey={selection.villageKey}
+                        onClose={() => setSelection(null)}
+                        onSelectPart={(partId) => selectPart(activeSettlement, partId)}
+                        onOpenRecord={openRecord}
+                      />
+                    )}
+                    {selection !== null && activeSettlement === null && activeEntry !== null && (
+                      <StanySettlementCard
+                        mode="lost"
+                        entry={activeEntry}
+                        period={revision.period}
+                        onClose={() => setSelection(null)}
+                      />
+                    )}
+                  </>
+                )}
+
+                <ol className="stany-villages">
+                  {stan.villages.map((village, index) => {
+                    const key = `${stan.id}:${index}`;
+                    const active = activeKey === key;
+                    const statusLabel = STANY_STATUS_LABELS[village.status];
+                    const pagesLabel = villagePagesLabel(village);
+                    const settlement =
+                      village.settlement !== null ? settlementById.get(village.settlement) ?? null : null;
+                    const modern = villageAnnotation(village, settlement);
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          className={`stany-village${active ? ' is-active' : ''}${village.status === 'lost' ? ' is-lost' : ''}`}
+                          aria-pressed={active}
+                          onClick={() => {
+                            revealVillageOnMap(village);
+                            selectVillage(stan.id, key);
+                          }}
+                        >
+                          <span className="stany-village__row">
+                            <span className="stany-village__name">{village.name}</span>
+                            {modern !== null && <span className="stany-village__modern">({modern})</span>}
+                            {statusLabel && <span className={`stany-village__badge stany-village__badge--${village.status}`}>{statusLabel}</span>}
+                            {village.afterCensus && (
+                              <span className="stany-village__badge stany-village__badge--after">
+                                после переписи
+                              </span>
+                            )}
+                          </span>
+                          <span className="stany-village__meta">
+                            {pagesLabel !== null && <span>{pagesLabel}</span>}
+                            {village.files !== null && <span>файлы {village.files}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </aside>
+
+              <footer className="stany-notes">
+                <p>{revision.label}</p>
+                <p>{revision.delo}</p>
+                {revision.note !== null && <p>{revision.note}</p>}
+                {revision.id === 'r1624' && (
+                  <p>
+                    Межи деревень — схема по словесному описанию межевых книг 1624–26 гг., а не архивная
+                    межа.
+                  </p>
+                )}
+                <p>Границы станов — реконструкция по спискам деревень, а не архивная межа.</p>
+                <p>{backdrop.attribution}</p>
+                <p>
+                  Подложка переключается кнопкой «Слои» в правом верхнем углу карты. Тайлы загружаются
+                  по сети; без сети показывается сохранённый снимок OSM.
+                </p>
+              </footer>
+            </div>
+          </aside>
         </div>
       </div>
     </section>

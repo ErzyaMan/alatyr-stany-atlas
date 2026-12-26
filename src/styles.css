@@ -26,11 +26,12 @@
 html,
 body,
 #root {
-  min-height: 100%;
+  height: 100%;
 }
 
 body {
   margin: 0;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
@@ -58,37 +59,43 @@ button:disabled {
 /* ---------- Standalone atlas frame ---------- */
 
 .atlas {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .atlas-main {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100%;
+  overflow: hidden;
 }
 
 /* ---------- Stany: Alatyr uyezd map ---------- */
 
+/* Full-screen map: the section fills the viewport and never scrolls the page;
+   the 9:11 sheet is contain-fitted inside and panned/zoomed under floating panels. */
 .app-section.stany-section {
+  position: relative;
   display: block;
-  height: auto;
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: clamp(14px, 2.2vw, 28px) var(--edge) 48px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
 }
 
 .stany-inner {
   width: 100%;
+  height: 100%;
   margin: 0 auto;
 }
 
-.stany-top {
+.stany-inner--state {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px 18px;
-  margin-bottom: 10px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
 }
 
 .stany-head {
@@ -98,7 +105,7 @@ button:disabled {
 .stany-kicker {
   margin: 0 0 2px;
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -107,21 +114,21 @@ button:disabled {
 .stany-title {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: clamp(26px, 3vw, 38px);
+  font-size: clamp(21px, 1.8vw, 26px);
   font-weight: 600;
-  line-height: 1.08;
+  line-height: 1.1;
   letter-spacing: -0.01em;
 }
 
 .stany-subtitle {
-  margin: 4px 0 0;
+  margin: 3px 0 0;
   color: var(--muted);
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .stany-message {
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   color: var(--muted);
   font-size: 15px;
 }
@@ -133,19 +140,19 @@ button:disabled {
 .stany-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin: 0;
 }
 
 .stany-tab {
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: 34px;
+  padding: 0 11px;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: var(--panel);
+  background: transparent;
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -171,97 +178,33 @@ button:disabled {
 }
 
 .stany-layout {
-  --stany-pad: clamp(8px, 1vw, 12px);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: clamp(14px, 2vw, 22px);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e7e2d6;
 }
 
 .stany-map-card {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
+  position: absolute;
+  inset: 0;
   min-width: 0;
-  padding: var(--stany-pad);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  box-shadow: var(--shadow-soft);
-}
-
-.stany-map-layers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin: 0 0 8px;
-  padding: 0 2px;
-}
-
-.stany-map-layers__label {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.stany-map-layers__options {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.stany-map-layers__btn {
-  min-height: 30px;
-  padding: 3px 11px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text);
-  font-family: var(--font-ui);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.stany-map-layers__btn:hover {
-  background: var(--accent-soft);
-  border-color: var(--border-strong);
-}
-
-.stany-map-layers__btn.is-selected {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fffdf9;
-}
-
-.stany-map-layers__status {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--error);
-  font-size: 12px;
-  line-height: 1.35;
 }
 
 .stany-map-wrap {
-  position: relative;
-  width: 100%;
+  position: absolute;
+  inset: 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .stany-map {
-  position: relative;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 9 / 11;
-  max-width: 100%;
-  margin: 0;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  background: #f4f1ea;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  background-color: #e8e3d7;
+  background-image: radial-gradient(rgba(36, 33, 28, 0.09) 1px, transparent 1.2px);
+  background-size: 22px 22px;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -274,15 +217,292 @@ button:disabled {
 
 .stany-map:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 .stany-map__viewport {
   position: absolute;
-  inset: 0;
-  transform-origin: 0 0;
+  left: 50%;
+  top: 50%;
+  background: #f4f1ea;
+  box-shadow: 0 0 0 1px rgba(36, 33, 28, 0.1), 0 12px 36px rgba(36, 33, 28, 0.2);
+  transform-origin: center;
   /* Do not add will-change: transform: Chromium then keeps the layer rasterized
      at the initial scale and the zoomed map stays blurry. */
+}
+
+/* ---------- Map rail: layers popover and zoom controls ---------- */
+
+.stany-map-rail {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.stany-map-wrap.has-yandex .stany-map-rail {
+  top: 76px;
+}
+
+.stany-map-layers-anchor {
+  position: relative;
+}
+
+.stany-map-layers-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 253, 249, 0.96);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(36, 33, 28, 0.16), 0 1px 4px rgba(36, 33, 28, 0.08);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.stany-map-layers-toggle svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.stany-map-layers-toggle:hover {
+  background: var(--accent-soft);
+}
+
+.stany-map-layers-toggle[aria-expanded='true'] {
+  border-color: var(--border-strong);
+  background: #fffdf9;
+}
+
+.stany-map-layers {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 2;
+  width: 216px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(255, 253, 249, 0.98);
+  box-shadow: 0 18px 44px rgba(36, 33, 28, 0.22), 0 2px 8px rgba(36, 33, 28, 0.1);
+  text-align: left;
+}
+
+.stany-map-layers__label {
+  display: block;
+  margin: 0 0 6px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.stany-map-layers__options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stany-map-layers__btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 30px 4px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.stany-map-layers__btn:hover {
+  background: rgba(36, 33, 28, 0.06);
+}
+
+.stany-map-layers__btn.is-selected {
+  background: var(--accent-soft);
+}
+
+.stany-map-layers__btn.is-selected::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+
+.stany-map-layers__status {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 7;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid rgba(138, 47, 31, 0.28);
+  border-radius: 12px;
+  background: rgba(255, 253, 249, 0.97);
+  color: var(--error);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(36, 33, 28, 0.18);
+  transform: translateX(-50%);
+}
+
+.stany-map-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(255, 253, 249, 0.96);
+  box-shadow: 0 6px 18px rgba(36, 33, 28, 0.16), 0 1px 4px rgba(36, 33, 28, 0.08);
+}
+
+.stany-map-controls__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.stany-map-controls__btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.stany-map-controls__btn:disabled {
+  opacity: 0.34;
+}
+
+.stany-map-controls__reset {
+  width: 40px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stany-map-controls__reset:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.stany-yandex-logo {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 6;
+  display: block;
+  width: 88px;
+  height: 48px;
+  line-height: 0;
+  text-decoration: none;
+}
+
+.stany-yandex-logo img {
+  display: block;
+  width: 88px;
+  height: 48px;
+}
+
+.stany-yandex-logo:hover img {
+  opacity: 0.86;
+}
+
+.stany-attribution {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  max-width: calc(100% - 32px);
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 253, 249, 0.93);
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: right;
+  box-shadow: 0 2px 10px rgba(36, 33, 28, 0.16);
+}
+
+.stany-attribution a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.stany-attribution a:hover {
+  color: var(--accent);
+}
+
+.stany-attribution__open {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stany-map-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 4;
+  max-width: max-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.88);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgba(36, 33, 28, 0.1);
+  transform: translateX(-50%);
 }
 
 .stany-map__basemap {
@@ -352,140 +572,6 @@ button:disabled {
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 1px 3px rgba(36, 33, 28, 0.16);
-}
-
-.stany-attribution {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px 6px;
-  max-width: calc(100% - 16px);
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(255, 253, 249, 0.9);
-  color: var(--text);
-  font-size: 11.5px;
-  line-height: 1.35;
-  text-align: right;
-  box-shadow: 0 1px 3px rgba(36, 33, 28, 0.14);
-}
-
-.stany-attribution a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
-
-.stany-attribution a:hover {
-  color: var(--accent);
-}
-
-.stany-attribution__open {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.stany-yandex-logo {
-  position: absolute;
-  right: 0;
-  top: 0;
-  z-index: 4;
-  display: block;
-  width: 88px;
-  height: 48px;
-  line-height: 0;
-  text-decoration: none;
-}
-
-.stany-yandex-logo img {
-  display: block;
-  width: 88px;
-  height: 48px;
-}
-
-.stany-yandex-logo:hover img {
-  opacity: 0.86;
-}
-
-.stany-attribution--yandex {
-  top: 50px;
-}
-
-.stany-map-controls {
-  position: absolute;
-  left: 8px;
-  top: 8px;
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: rgba(255, 253, 249, 0.96);
-  box-shadow: var(--shadow-pill);
-}
-
-.stany-map-controls__btn {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-ui);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.stany-map-controls__btn:hover:not(:disabled) {
-  background: var(--accent-soft);
-}
-
-.stany-map-controls__btn:disabled {
-  opacity: 0.36;
-}
-
-.stany-map-controls__reset {
-  width: auto;
-  min-width: 50px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--bg);
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.stany-map-controls__reset:hover:not(:disabled) {
-  background: var(--accent-soft);
-}
-
-.stany-map-hint {
-  position: absolute;
-  top: 52px;
-  left: 8px;
-  z-index: 4;
-  max-width: calc(100% - 16px);
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(255, 253, 249, 0.86);
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
-  pointer-events: none;
 }
 
 .stany-cell {
@@ -561,12 +647,54 @@ button:disabled {
   stroke-width: calc(2.5px * var(--stany-inv-zoom, 1));
 }
 
+/* Floating left panel (Yandex-style search/results card) on desktop; in sheet
+   mode (narrow or tall viewports) it turns into a bottom sheet. */
 .stany-side {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 8;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 100%;
+  width: clamp(288px, 22vw, 328px);
   min-width: 0;
+  padding: 14px 8px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: rgba(255, 253, 249, 0.95);
+  box-shadow: 0 18px 44px rgba(36, 33, 28, 0.18), 0 2px 8px rgba(36, 33, 28, 0.08);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+
+.stany-top {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin: 0;
+  padding-right: 6px;
+}
+
+.stany-sheet-toggle {
+  display: none;
+}
+
+.stany-side__scroll {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 6px 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(36, 33, 28, 0.24) transparent;
 }
 
 .stany-legend {
@@ -747,11 +875,8 @@ button:disabled {
 .stany-panel {
   flex: none;
   min-width: 0;
-  padding: 16px 14px 10px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 22px;
-  box-shadow: var(--shadow-soft);
+  padding: 10px 2px 6px;
+  border-top: 1px solid var(--border);
   overscroll-behavior: contain;
 }
 
@@ -1156,8 +1281,8 @@ button:disabled {
 
 .stany-villages {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 0 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1242,9 +1367,9 @@ button:disabled {
 
 .stany-notes {
   margin-top: 0;
-  padding: 0 4px 2px;
+  padding: 4px 2px 2px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 11.5px;
   line-height: 1.5;
 }
 
@@ -1252,73 +1377,151 @@ button:disabled {
   margin: 2px 0;
 }
 
-@media (max-width: 1023px) {
-  .stany-map-hint {
-    display: none;
+/* Sheet mode: 4:3, portrait, tablet and phone viewports cannot spare a side
+   column without covering the villages, so the panel becomes a bottom sheet. */
+@media (max-width: 1120px), (max-aspect-ratio: 4 / 3) {
+  .stany-side {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: min(calc(100% - 196px), 640px);
+    gap: 4px;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    background: rgba(255, 253, 249, 0.98);
+    box-shadow: 0 -14px 36px rgba(36, 33, 28, 0.22);
   }
 
-  .stany-legend {
-    margin-top: 2px;
-    padding: 0 4px;
+  /* Keep the expanded sheet below the Yandex logo, layer button and zoom
+     controls (rail top 74px + rail height + 16px gap). */
+  .stany-layout.has-yandex .stany-side {
+    max-height: min(calc(100% - 260px), 640px);
   }
 
-  .stany-mezhii-toggle {
-    margin: 2px 4px 0;
-  }
-
-  .stany-notes {
-    padding: 2px 4px 0;
-  }
-}
-
-@media (max-height: 900px) and (min-width: 1024px) {
-  .app-section.stany-section {
-    padding-top: 12px;
-  }
-
-  .stany-title {
-    font-size: clamp(24px, 2.6vw, 32px);
-  }
-
-  .stany-kicker {
-    margin-bottom: 0;
-  }
-
-  .stany-subtitle {
-    margin-top: 2px;
+  .stany-side::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 4px;
+    border-radius: 999px;
+    background: rgba(36, 33, 28, 0.2);
   }
 
   .stany-top {
-    margin-bottom: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 10px;
+    padding-right: 0;
   }
 
-  .stany-panel {
-    padding-top: 12px;
+  .stany-kicker {
+    display: none;
   }
-}
 
-@media (max-width: 480px) {
-  /* Keep the required attribution clear of the zoom controls on narrow screens. */
-  .stany-attribution {
-    top: 50px;
-    right: 8px;
-    max-width: calc(100% - 16px);
-    text-align: right;
+  .stany-title {
+    font-size: 20px;
   }
-}
 
-@media (max-width: 760px) {
+  .stany-subtitle {
+    margin-top: 1px;
+    font-size: 12px;
+  }
+
+  .stany-sheet-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .stany-sheet-toggle:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
   .stany-tabs {
+    grid-column: 1 / -1;
     gap: 4px;
   }
 
   .stany-tab {
-    flex: 0 1 auto;
-    min-height: 38px;
-    padding: 0 8px;
-    font-size: 12.5px;
+    min-height: 34px;
+    padding: 0 10px;
   }
 
+  .stany-side:not(.is-open) .stany-side__scroll,
+  .stany-side:not(.is-open) .stany-tabs,
+  .stany-side:not(.is-open) .stany-subtitle {
+    display: none;
+  }
+
+  .stany-side__scroll {
+    padding: 2px 4px 2px 2px;
+  }
+
+  .stany-map-hint {
+    display: none;
+  }
+
+  /* Attribution moves to the free top-left corner above the sheet. */
+  .stany-attribution {
+    top: 12px;
+    right: auto;
+    bottom: auto;
+    left: 12px;
+    justify-content: flex-start;
+    max-width: calc(100% - 124px);
+    text-align: left;
+  }
+
+  .stany-map-rail {
+    top: 12px;
+    right: 12px;
+    gap: 8px;
+  }
+
+  .stany-map-wrap.has-yandex .stany-map-rail {
+    top: 74px;
+  }
+
+  .stany-yandex-logo {
+    top: 12px;
+    right: 12px;
+  }
+
+  .stany-map-layers__status {
+    top: 56px;
+    right: 12px;
+    left: 12px;
+    max-width: none;
+    text-align: left;
+    transform: none;
+  }
+
+  .stany-map-wrap.has-yandex .stany-map-layers__status {
+    top: 64px;
+  }
+}
+
+@media (max-width: 760px) {
   .stany-panel__title {
     font-size: 21px;
   }
@@ -1334,6 +1537,8 @@ button:disabled {
   .stany-village,
   .stany-card__part,
   .stany-card__record,
+  .stany-sheet-toggle,
+  .stany-map-layers-toggle,
   .stany-map-controls__btn,
   .stany-map-layers__btn,
   .stany-map__tile {
