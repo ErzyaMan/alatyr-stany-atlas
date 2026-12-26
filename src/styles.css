@@ -195,9 +195,9 @@ button:disabled {
 
 .stany-map {
   position: relative;
-  width: calc(var(--stany-map-h) * 1600 / 1956);
+  width: calc(var(--stany-map-h) * 9 / 11);
   height: auto;
-  aspect-ratio: 1600 / 1956;
+  aspect-ratio: 9 / 11;
   max-width: 100%;
   margin: 0 auto;
   overflow: hidden;
@@ -223,7 +223,8 @@ button:disabled {
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
-  will-change: transform;
+  /* Do not add will-change: transform: Chromium then keeps the layer rasterized
+     at the initial scale and the zoomed map stays blurry. */
 }
 
 .stany-map__svg {
@@ -1127,7 +1128,7 @@ button:disabled {
   .stany-map {
     width: 640px;
     height: auto;
-    aspect-ratio: 1600 / 1956;
+    aspect-ratio: 9 / 11;
     max-width: 100%;
     --stany-region-bottom: 70px;
   }
