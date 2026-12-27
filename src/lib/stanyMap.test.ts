@@ -5,6 +5,7 @@ import type {
   StanyBoundary,
   StanyBortny,
   StanyData,
+  StanyMark,
   StanyRevision,
   StanySettlement,
   StanyUyezd,
@@ -21,6 +22,7 @@ import {
   formatAreaKm2,
   isPlaced,
   markerUnit,
+  marksForRevision,
   normalizeZoom,
   pickDefaultRevision,
   pickDefaultStan,
@@ -157,7 +159,7 @@ describe('pickDefaultRevision / pickDefaultStan', () => {
     const r1762 = revision(1762, [stan('a', []), stan('nizsursky', [])]);
     const r1719 = revision(1719, [stan('a', [])]);
     const data = {
-      version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], revisions: [r1719, r1745, r1762],
+      version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], marks: [], revisions: [r1719, r1745, r1762],
     };
     const rev = pickDefaultRevision(data);
     expect(rev?.year).toBe(1762);
@@ -166,14 +168,14 @@ describe('pickDefaultRevision / pickDefaultStan', () => {
 
   it('falls back to the last revision and first stan', () => {
     const r1 = revision(1745, [stan('a', []), stan('b', [])]);
-    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], revisions: [r1] };
+    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], marks: [], revisions: [r1] };
     const rev = pickDefaultRevision(data);
     expect(rev?.year).toBe(1745);
     expect(rev ? pickDefaultStan(rev)?.id : null).toBe('a');
   });
 
   it('returns null on empty data', () => {
-    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], revisions: [] };
+    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], marks: [], revisions: [] };
     expect(pickDefaultRevision(data)).toBeNull();
     expect(pickDefaultStan(revision(1762, []))).toBeNull();
   });
@@ -389,6 +391,7 @@ describe('settlement helpers', () => {
     boundaries: [],
     uyezds: [],
     bortnye: [],
+    marks: [],
     revisions: [
       revision(1719, [
         {
@@ -767,5 +770,33 @@ describe('settlement helpers', () => {
     expect(STANY_BORTNYE_GROUP_TITLES.syresi).toBe('Бортные ухожья Сыресей (№ 158–162, 181)');
     expect(bortnyeGroupTitle('syresi')).toBe('Бортные ухожья Сыресей (№ 158–162, 181)');
     expect(bortnyeGroupTitle('unknown')).toBe('unknown');
+  });
+
+  it('filters marks by revision', () => {
+    const mark: StanyMark = {
+      id: 'mark-ryndino-1624',
+      revision: 'r1624',
+      kind: 'village',
+      color: '#34508a',
+      title: 'Рындино',
+      modern: 'Рындино (Порецкий район)',
+      status: 'probable',
+      lat: 55.0798,
+      lon: 46.3105,
+      book: 'Книга 1. Татарские поместные земли',
+      bookStan: 'Стан Пьянской',
+      entries: ['№ 42'],
+      pages: 'с. 62–65',
+      quote: 'цитата',
+      bortnye: 'своих бортных ухожьев нет',
+      note: 'примечание',
+      source: 'издание 2017 г.; OSM',
+      disclaimer: 'дисклеймер',
+    };
+    const other: StanyMark = { ...mark, id: 'mark-test' };
+    expect(marksForRevision([mark, other], 'r1624')).toEqual([mark, other]);
+    expect(marksForRevision([mark], 'r1762')).toEqual([]);
+    expect(marksForRevision(undefined, 'r1624')).toEqual([]);
+    expect(marksForRevision(null, 'r1624')).toEqual([]);
   });
 });

@@ -97,6 +97,27 @@ export interface StanyBortny {
   note: string;
 }
 
+export interface StanyMark {
+  id: string;
+  revision: 'r1624';
+  kind: 'village';
+  color: string;
+  title: string;
+  modern: string;
+  status: 'exact' | 'probable';
+  lat: number;
+  lon: number;
+  book: string;
+  bookStan: string;
+  entries: string[];
+  pages: string;
+  quote: string;
+  bortnye: string;
+  note: string;
+  source: string;
+  disclaimer: string;
+}
+
 export interface StanyUyezd {
   id: string;
   revision: 'r1624';
@@ -149,5 +170,6 @@ export interface StanyData {
   boundaries: StanyBoundary[];
   uyezds: StanyUyezd[];
   bortnye: StanyBortny[];
+  marks: StanyMark[];
   revisions: StanyRevision[];
 }

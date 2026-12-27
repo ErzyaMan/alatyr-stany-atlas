@@ -12,6 +12,7 @@ import type {
   StanyBoundary,
   StanyBortny,
   StanyData,
+  StanyMark,
   StanySettlement,
   StanyUyezd,
   StanyVillage,
@@ -53,6 +54,7 @@ import {
   hasBoundaryGeometry,
   isPlaced,
   markerUnit,
+  marksForRevision,
   mezhiiGeometryLabel,
   normalizeZoom,
   pickDefaultRevision,
@@ -72,6 +74,7 @@ import {
 } from '../lib/stanyMap';
 import { StanyBoundaryCard } from './StanyBoundaryCard';
 import { StanyBortnyCard } from './StanyBortnyCard';
+import { StanyMarkCard } from './StanyMarkCard';
 import { StanySettlementCard } from './StanySettlementCard';
 import { StanyUyezdCard } from './StanyUyezdCard';
 
@@ -106,6 +109,10 @@ const DOT_RADIUS_PX = 3.8;
 const DOT_RADIUS_SELECTED_PX = 5.2;
 /** Invisible click target around a map dot, in CSS pixels. */
 const DOT_HIT_RADIUS_PX = 11;
+/** Diamond half-diagonal of a village mark, in CSS pixels. */
+const MARK_RADIUS_PX = 6.2;
+/** Gap between a mark diamond and its label, in CSS pixels. */
+const MARK_LABEL_OFFSET_PX = 10;
 const HALO_RADIUS_PX = 11.5;
 /** The saved OSM backdrop and live tiles are faded a little so the stan fills stay readable. */
 const BACKDROP_OPACITY = 0.72;
@@ -152,6 +159,8 @@ export function StanySection() {
   const [selectedUyezdId, setSelectedUyezdId] = useState<string | null>(null);
   const [showBortnye, setShowBortnye] = useState(true);
   const [selectedBortnyId, setSelectedBortnyId] = useState<string | null>(null);
+  const [showMarks, setShowMarks] = useState(true);
+  const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null);
   const [mapNode, setMapNode] = useState<HTMLDivElement | null>(null);
   const [frame, setFrame] = useState({ width: 0, height: 0 });
   const [pageZoom, setPageZoom] = useState(1);
@@ -322,6 +331,18 @@ export function StanySection() {
     }
   }, [selectedBortnyId]);
 
+  // The marks list also sits above the panel, so scroll the freshly opened mark
+  // card into view the same way as a boundary or bortnye card.
+  useEffect(() => {
+    if (selectedMarkId === null) {
+      return;
+    }
+    const card = document.querySelector('.stany-mark-card');
+    if (card instanceof HTMLElement) {
+      card.scrollIntoView({ block: 'start' });
+    }
+  }, [selectedMarkId]);
+
   const revision = useMemo(
     () => (data ? data.revisions.find((r) => r.year === year) ?? pickDefaultRevision(data) : null),
     [data, year],
@@ -403,6 +424,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedMarkId(null);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
     }
@@ -414,6 +436,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedMarkId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
@@ -424,6 +447,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedMarkId(null);
     setSheetOpen(true);
     if (revision === null) {
       return;
@@ -450,6 +474,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedMarkId(null);
     setSheetOpen(true);
     if (partId === null) {
       setSelection({ settlementId: settlement.id, part: null, villageKey: null });
@@ -470,6 +495,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedMarkId(null);
     setSheetOpen(true);
     setYear(record.year);
     setStanId(record.stanId);
@@ -485,6 +511,7 @@ export function StanySection() {
     setSelectedBoundaryId(boundary.id);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedMarkId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
@@ -502,6 +529,7 @@ export function StanySection() {
     setSelection(null);
     setSelectedBoundaryId(null);
     setSelectedBortnyId(null);
+    setSelectedMarkId(null);
     setSelectedUyezdId(uyezd.id);
     setSheetOpen(true);
     if (panelRef.current !== null) {
@@ -520,6 +548,7 @@ export function StanySection() {
     setSelection(null);
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
+    setSelectedMarkId(null);
     setSelectedBortnyId(record.id);
     setSheetOpen(true);
     if (panelRef.current !== null) {
@@ -532,6 +561,25 @@ export function StanySection() {
       setSelectedBortnyId(null);
     }
     setShowBortnye((visible) => !visible);
+  };
+
+  const selectMark = (mark: StanyMark) => {
+    setSelection(null);
+    setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
+    setSelectedMarkId(mark.id);
+    setSheetOpen(true);
+    if (panelRef.current !== null) {
+      panelRef.current.scrollTop = 0;
+    }
+  };
+
+  const toggleMarks = () => {
+    if (showMarks) {
+      setSelectedMarkId(null);
+    }
+    setShowMarks((visible) => !visible);
   };
 
   const mapFrame = () => (mapNode === null ? null : mapNode.getBoundingClientRect());
@@ -785,7 +833,7 @@ export function StanySection() {
     const target = event.target;
     if (
       target instanceof Element &&
-      target.closest('.stany-dot-group, .stany-boundary-group, .stany-uyezd-group') !== null
+      target.closest('.stany-dot-group, .stany-boundary-group, .stany-uyezd-group, .stany-mark-group') !== null
     ) {
       return;
     }
@@ -1008,6 +1056,9 @@ export function StanySection() {
   const visibleBortnye = revision.id === 'r1624' && showBortnye ? bortnye : [];
   const selectedBortny =
     visibleBortnye.find((record) => record.id === selectedBortnyId) ?? null;
+  const marks = marksForRevision(data.marks, revision.id);
+  const visibleMarks = revision.id === 'r1624' && showMarks ? marks : [];
+  const selectedMark = visibleMarks.find((mark) => mark.id === selectedMarkId) ?? null;
   const zoomLabel = formatZoomLabel(view.zoom);
   const failedVisible = tiles.reduce(
     (count, tile) => count + (failedTiles.has(tile.key) ? 1 : 0),
@@ -1307,6 +1358,58 @@ export function StanySection() {
                               </g>
                             );
                           })}
+                        </g>
+                      );
+                    })}
+
+                    {visibleMarks.map((mark) => {
+                      const point = projectToCanvas(mark.lon, mark.lat, backdrop);
+                      const selected = selectedMarkId === mark.id;
+                      const r = MARK_RADIUS_PX * unit;
+                      const d =
+                        `M ${point.x} ${point.y - r} ` +
+                        `L ${point.x + r} ${point.y} ` +
+                        `L ${point.x} ${point.y + r} ` +
+                        `L ${point.x - r} ${point.y} Z`;
+                      return (
+                        <g
+                          key={mark.id}
+                          className={`stany-mark-group${selected ? ' is-selected' : ''}`}
+                          style={{ '--stany-mark-color': mark.color } as CSSProperties}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Метка: ${mark.title} — ${mark.modern}`}
+                          aria-pressed={selected}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            selectMark(mark);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              selectMark(mark);
+                            }
+                          }}
+                        >
+                          <title>{mark.title}</title>
+                          <circle
+                            className="stany-mark__hit"
+                            cx={point.x}
+                            cy={point.y}
+                            r={DOT_HIT_RADIUS_PX * unit}
+                          />
+                          <path className="stany-mark__shape" d={d} />
+                          <text
+                            className="stany-mark__label"
+                            x={point.x - MARK_LABEL_OFFSET_PX * unit}
+                            y={point.y}
+                            textAnchor="end"
+                            dominantBaseline="middle"
+                            fontSize={LABEL_FONT_PX * unit}
+                            strokeWidth={3 * unit}
+                          >
+                            {mark.title}
+                          </text>
                         </g>
                       );
                     })}
@@ -1628,6 +1731,18 @@ export function StanySection() {
                 </button>
               )}
 
+              {revision.id === 'r1624' && (
+                <button
+                  type="button"
+                  className={`stany-marks-toggle${showMarks ? ' is-on' : ''}`}
+                  aria-pressed={showMarks}
+                  onClick={toggleMarks}
+                >
+                  <span className="stany-marks-toggle__swatch" aria-hidden="true" />
+                  Метка 1624–26: {marks.map((mark) => mark.title).join(', ')}
+                </button>
+              )}
+
               {revision.id === 'r1624' && showBoundaries && boundaries.length > 0 && (
                 <details className="stany-mezhii-list">
                   <summary className="stany-mezhii-list__summary">
@@ -1737,6 +1852,38 @@ export function StanySection() {
                 </details>
               )}
 
+              {revision.id === 'r1624' && showMarks && marks.length > 0 && (
+                <details className="stany-marks-list">
+                  <summary className="stany-marks-list__summary">
+                    Список меток 1624–26 ({marks.length})
+                  </summary>
+                  <div className="stany-marks-list__body">
+                    {marks.map((mark) => {
+                      const active = selectedMarkId === mark.id;
+                      return (
+                        <button
+                          key={mark.id}
+                          type="button"
+                          className={`stany-mark-chip${active ? ' is-selected' : ''}`}
+                          style={{ '--stany-mark-color': mark.color } as CSSProperties}
+                          aria-pressed={active}
+                          title={mark.modern}
+                          onClick={() => selectMark(mark)}
+                        >
+                          <span className="stany-mark-chip__shape" aria-hidden="true" />
+                          <span className="stany-mark-chip__text">
+                            <span className="stany-mark-chip__name">{mark.title}</span>
+                            <span className="stany-mark-chip__meta">
+                              {mark.entries.join(' · ')} · {mark.pages}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
+
               <aside
                 className="stany-panel"
                 role="tabpanel"
@@ -1754,7 +1901,12 @@ export function StanySection() {
                   </p>
                 </header>
 
-                {selectedUyezd !== null ? (
+                {selectedMark !== null ? (
+                  <StanyMarkCard
+                    mark={selectedMark}
+                    onClose={() => setSelectedMarkId(null)}
+                  />
+                ) : selectedUyezd !== null ? (
                   <StanyUyezdCard
                     uyezd={selectedUyezd}
                     onClose={() => setSelectedUyezdId(null)}
@@ -1857,6 +2009,12 @@ export function StanySection() {
                   <p>
                     Бортные ухожья Сыресей — схема по словесному описанию писцовой книги 1624–26 гг.,
                     не архивная межа; площади не определяются.
+                  </p>
+                )}
+                {revision.id === 'r1624' && (
+                  <p>
+                    Метка Рындина — привязка к современному селу по OSM, предположительная; не
+                    архивная межа, контур и площадь не определяются.
                   </p>
                 )}
                 <p>Границы станов — реконструкция по спискам деревень, а не архивная межа.</p>

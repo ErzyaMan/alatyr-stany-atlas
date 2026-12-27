@@ -5,6 +5,7 @@ import type {
   StanyBoundaryGeometry,
   StanyBortny,
   StanyData,
+  StanyMark,
   StanyRevision,
   StanySettlement,
   StanyStatus,
@@ -186,6 +187,17 @@ export function bortnyeForRevision(
     return [];
   }
   return bortnye.filter((record) => record.revision === revisionId);
+}
+
+/** Point marks of one revision; missing layers are treated as empty. */
+export function marksForRevision(
+  marks: ReadonlyArray<StanyMark> | null | undefined,
+  revisionId: string,
+): StanyMark[] {
+  if (marks === null || marks === undefined) {
+    return [];
+  }
+  return marks.filter((mark) => mark.revision === revisionId);
 }
 
 /** Whole square kilometres with a non-breaking space between thousands: 15100.3 -> «15 100». */

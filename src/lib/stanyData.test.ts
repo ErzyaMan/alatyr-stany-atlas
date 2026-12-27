@@ -6,6 +6,7 @@ import {
   bortnyeForRevision,
   findStanAt,
   isPlaced,
+  marksForRevision,
   pickDefaultRevision,
   pickDefaultStan,
   projectToCanvas,
@@ -39,7 +40,7 @@ function allVillages(): YearVillage[] {
 
 describe('stany.json contract', () => {
   it('contains the seven revisions in chronological order', () => {
-    expect(DATA.version).toBe(7);
+    expect(DATA.version).toBe(8);
     expect(DATA.revisions.map((r) => r.year)).toEqual(YEARS);
     expect(DATA.revisions.map((r) => r.id)).toEqual([
       'r1624',
@@ -661,6 +662,61 @@ describe('stany.json contract', () => {
     for (const revision of DATA.revisions) {
       expect(bortnyeForRevision(DATA.bortnye, revision.id)).toHaveLength(
         revision.id === 'r1624' ? 6 : 0,
+      );
+    }
+  });
+
+  it('contains the 1624-26 Ryndino mark without invented geometry or area', () => {
+    expect(DATA.marks).toHaveLength(1);
+    const mark = DATA.marks[0];
+    expect(mark).toMatchObject({
+      id: 'mark-ryndino-1624',
+      revision: 'r1624',
+      kind: 'village',
+      color: '#34508a',
+      title: 'Рындино',
+      modern: 'Рындино (Порецкий район)',
+      status: 'probable',
+      lat: 55.0798,
+      lon: 46.3105,
+      book: 'Книга 1. Татарские поместные земли',
+      bookStan: 'Стан Пьянской',
+      entries: ['№ 42'],
+      pages: 'с. 62–65',
+    });
+    expect(mark.quote).toContain(
+      'Деревня Рындино, что было в поместье за Григорьем да за Федором Рындиными',
+    );
+    expect(mark.quote).toContain(
+      'Лес сечь в мордовских в бортных ухожьях в чорном лесу, опричь бортново деревья',
+    );
+    expect(mark.bortnye).toContain('судеревщики');
+    expect(mark.bortnye).toContain('№ 160–162');
+    expect(mark.bortnye).toContain('№ 159, 167, 168');
+    expect(mark.bortnye).toContain('№ 166, 167, 168, 219');
+    expect(mark.bortnye).toContain('№ 158–162, 181');
+    expect(mark.note).toContain('Книга 3');
+    expect(mark.note).toContain('№ 43');
+    expect(mark.note).toContain('предположительная');
+    expect(mark.source).toContain('2017');
+    expect(mark.disclaimer).toBe(
+      'Привязка к современному селу по OSM — предположительная; ' +
+        'не архивная межа, контур и площадь не определяются.',
+    );
+    expect('stan' in mark).toBe(false);
+    expect('geometry' in mark).toBe(false);
+    expect('anchors' in mark).toBe(false);
+    expect('polygons' in mark).toBe(false);
+    expect('areaKm2' in mark).toBe(false);
+    expect(allVillages().some(({ village }) => village.name.includes('Рындин'))).toBe(false);
+    const p = projectToCanvas(mark.lon, mark.lat, DATA.backdrop);
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.x).toBeLessThanOrEqual(DATA.backdrop.width);
+    expect(p.y).toBeGreaterThanOrEqual(0);
+    expect(p.y).toBeLessThanOrEqual(DATA.backdrop.height);
+    for (const revision of DATA.revisions) {
+      expect(marksForRevision(DATA.marks, revision.id)).toHaveLength(
+        revision.id === 'r1624' ? 1 : 0,
       );
     }
   });
