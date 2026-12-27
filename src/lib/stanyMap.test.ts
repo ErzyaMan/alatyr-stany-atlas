@@ -3,6 +3,7 @@ import type {
   Stan,
   StanyBackdrop,
   StanyBoundary,
+  StanyBortny,
   StanyData,
   StanyRevision,
   StanySettlement,
@@ -10,8 +11,11 @@ import type {
   StanyVillage,
 } from '../types';
 import {
+  STANY_BORTNYE_GROUP_TITLES,
   STANY_STATUS_LABELS,
   boundariesForRevision,
+  bortnyeForRevision,
+  bortnyeGroupTitle,
   filterSettlementRecords,
   findStanAt,
   formatAreaKm2,
@@ -153,7 +157,7 @@ describe('pickDefaultRevision / pickDefaultStan', () => {
     const r1762 = revision(1762, [stan('a', []), stan('nizsursky', [])]);
     const r1719 = revision(1719, [stan('a', [])]);
     const data = {
-      version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], revisions: [r1719, r1745, r1762],
+      version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], revisions: [r1719, r1745, r1762],
     };
     const rev = pickDefaultRevision(data);
     expect(rev?.year).toBe(1762);
@@ -162,14 +166,14 @@ describe('pickDefaultRevision / pickDefaultStan', () => {
 
   it('falls back to the last revision and first stan', () => {
     const r1 = revision(1745, [stan('a', []), stan('b', [])]);
-    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], revisions: [r1] };
+    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], revisions: [r1] };
     const rev = pickDefaultRevision(data);
     expect(rev?.year).toBe(1745);
     expect(rev ? pickDefaultStan(rev)?.id : null).toBe('a');
   });
 
   it('returns null on empty data', () => {
-    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], revisions: [] };
+    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], revisions: [] };
     expect(pickDefaultRevision(data)).toBeNull();
     expect(pickDefaultStan(revision(1762, []))).toBeNull();
   });
@@ -384,6 +388,7 @@ describe('settlement helpers', () => {
     settlements: [P1, P2],
     boundaries: [],
     uyezds: [],
+    bortnye: [],
     revisions: [
       revision(1719, [
         {
@@ -733,5 +738,34 @@ describe('settlement helpers', () => {
     expect(uyezdsForRevision(null, 'r1624')).toEqual([]);
     expect(formatAreaKm2(15100.3)).toBe('15\u00a0100');
     expect(formatAreaKm2(999)).toBe('999');
+  });
+
+  it('filters bortnye by revision and resolves the group title', () => {
+    const bortny: StanyBortny = {
+      id: 'bort-158',
+      revision: 'r1624',
+      stan: 'nizsursky',
+      group: 'syresi',
+      color: '#8a5a2b',
+      title: 'Тестовое ухожье',
+      entries: ['№ 158'],
+      pages: 'с. 316–317',
+      villageNames: ['Сыресева, а Тулупова тож'],
+      holders: ['Тестовый держатель'],
+      uhozhya: ['Тестовое'],
+      quote: 'цитата',
+      hydronyms: [
+        { old: 'Сура', modern: 'Сура', status: 'опознан', source: 'ПГМ 1805/1809' },
+      ],
+      note: 'примечание',
+    };
+    const other: StanyBortny = { ...bortny, id: 'bort-159', revision: 'r1624' };
+    expect(bortnyeForRevision([bortny, other], 'r1624')).toEqual([bortny, other]);
+    expect(bortnyeForRevision([bortny], 'r1762')).toEqual([]);
+    expect(bortnyeForRevision(undefined, 'r1624')).toEqual([]);
+    expect(bortnyeForRevision(null, 'r1624')).toEqual([]);
+    expect(STANY_BORTNYE_GROUP_TITLES.syresi).toBe('Бортные ухожья Сыресей (№ 158–162, 181)');
+    expect(bortnyeGroupTitle('syresi')).toBe('Бортные ухожья Сыресей (№ 158–162, 181)');
+    expect(bortnyeGroupTitle('unknown')).toBe('unknown');
   });
 });

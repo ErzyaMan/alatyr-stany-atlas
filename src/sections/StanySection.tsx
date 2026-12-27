@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type {
   StanyBoundary,
+  StanyBortny,
   StanyData,
   StanySettlement,
   StanyUyezd,
@@ -46,6 +47,8 @@ import {
 import {
   STANY_STATUS_LABELS,
   boundariesForRevision,
+  bortnyeForRevision,
+  bortnyeGroupTitle,
   groupBoundaries,
   hasBoundaryGeometry,
   isPlaced,
@@ -68,6 +71,7 @@ import {
   type SettlementRecord,
 } from '../lib/stanyMap';
 import { StanyBoundaryCard } from './StanyBoundaryCard';
+import { StanyBortnyCard } from './StanyBortnyCard';
 import { StanySettlementCard } from './StanySettlementCard';
 import { StanyUyezdCard } from './StanyUyezdCard';
 
@@ -146,6 +150,8 @@ export function StanySection() {
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null);
   const [showUyezd, setShowUyezd] = useState(true);
   const [selectedUyezdId, setSelectedUyezdId] = useState<string | null>(null);
+  const [showBortnye, setShowBortnye] = useState(true);
+  const [selectedBortnyId, setSelectedBortnyId] = useState<string | null>(null);
   const [mapNode, setMapNode] = useState<HTMLDivElement | null>(null);
   const [frame, setFrame] = useState({ width: 0, height: 0 });
   const [pageZoom, setPageZoom] = useState(1);
@@ -304,6 +310,18 @@ export function StanySection() {
     }
   }, [selectedBoundaryId]);
 
+  // The expanded bortnye list sits above the panel, so scroll the freshly
+  // opened bortnye card into view the same way as a boundary card.
+  useEffect(() => {
+    if (selectedBortnyId === null) {
+      return;
+    }
+    const card = document.querySelector('.stany-bortny-card');
+    if (card instanceof HTMLElement) {
+      card.scrollIntoView({ block: 'start' });
+    }
+  }, [selectedBortnyId]);
+
   const revision = useMemo(
     () => (data ? data.revisions.find((r) => r.year === year) ?? pickDefaultRevision(data) : null),
     [data, year],
@@ -384,6 +402,7 @@ export function StanySection() {
     setSelection(null);
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
     }
@@ -394,6 +413,7 @@ export function StanySection() {
     setSelection(null);
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
@@ -403,6 +423,7 @@ export function StanySection() {
   const selectVillage = (nextStanId: string, key: string) => {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
     setSheetOpen(true);
     if (revision === null) {
       return;
@@ -428,6 +449,7 @@ export function StanySection() {
   const selectPart = (settlement: StanySettlement, partId: string | null) => {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
     setSheetOpen(true);
     if (partId === null) {
       setSelection({ settlementId: settlement.id, part: null, villageKey: null });
@@ -447,6 +469,7 @@ export function StanySection() {
   const openRecord = (record: SettlementRecord) => {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
     setSheetOpen(true);
     setYear(record.year);
     setStanId(record.stanId);
@@ -461,6 +484,7 @@ export function StanySection() {
     setSelection(null);
     setSelectedBoundaryId(boundary.id);
     setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
@@ -477,6 +501,7 @@ export function StanySection() {
   const selectUyezd = (uyezd: StanyUyezd) => {
     setSelection(null);
     setSelectedBoundaryId(null);
+    setSelectedBortnyId(null);
     setSelectedUyezdId(uyezd.id);
     setSheetOpen(true);
     if (panelRef.current !== null) {
@@ -489,6 +514,24 @@ export function StanySection() {
       setSelectedUyezdId(null);
     }
     setShowUyezd((visible) => !visible);
+  };
+
+  const selectBortny = (record: StanyBortny) => {
+    setSelection(null);
+    setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
+    setSelectedBortnyId(record.id);
+    setSheetOpen(true);
+    if (panelRef.current !== null) {
+      panelRef.current.scrollTop = 0;
+    }
+  };
+
+  const toggleBortnye = () => {
+    if (showBortnye) {
+      setSelectedBortnyId(null);
+    }
+    setShowBortnye((visible) => !visible);
   };
 
   const mapFrame = () => (mapNode === null ? null : mapNode.getBoundingClientRect());
@@ -961,6 +1004,10 @@ export function StanySection() {
   const uyezds = uyezdsForRevision(data.uyezds, revision.id);
   const visibleUyezds = revision.id === 'r1624' && showUyezd ? uyezds : [];
   const selectedUyezd = visibleUyezds.find((uyezd) => uyezd.id === selectedUyezdId) ?? null;
+  const bortnye = bortnyeForRevision(data.bortnye, revision.id);
+  const visibleBortnye = revision.id === 'r1624' && showBortnye ? bortnye : [];
+  const selectedBortny =
+    visibleBortnye.find((record) => record.id === selectedBortnyId) ?? null;
   const zoomLabel = formatZoomLabel(view.zoom);
   const failedVisible = tiles.reduce(
     (count, tile) => count + (failedTiles.has(tile.key) ? 1 : 0),
@@ -1569,6 +1616,18 @@ export function StanySection() {
                 </button>
               )}
 
+              {revision.id === 'r1624' && (
+                <button
+                  type="button"
+                  className={`stany-bortnye-toggle${showBortnye ? ' is-on' : ''}`}
+                  aria-pressed={showBortnye}
+                  onClick={toggleBortnye}
+                >
+                  <span className="stany-bortnye-toggle__swatch" aria-hidden="true" />
+                  Бортные ухожья Сыресей, 1624–26 ({bortnye.length})
+                </button>
+              )}
+
               {revision.id === 'r1624' && showBoundaries && boundaries.length > 0 && (
                 <details className="stany-mezhii-list">
                   <summary className="stany-mezhii-list__summary">
@@ -1626,6 +1685,58 @@ export function StanySection() {
                 </details>
               )}
 
+              {revision.id === 'r1624' && showBortnye && bortnye.length > 0 && (
+                <details className="stany-bortnye-list">
+                  <summary className="stany-bortnye-list__summary">
+                    Список бортных ухожьев Сыресей ({bortnye.length})
+                  </summary>
+                  <div className="stany-bortnye-list__body">
+                    <section
+                      className="stany-bortnye-list__group"
+                      aria-label={bortnyeGroupTitle(bortnye[0].group)}
+                    >
+                      <h4 className="stany-bortnye-list__group-title">
+                        <span
+                          className="stany-bortnye-list__group-swatch"
+                          style={{ background: bortnye[0].color }}
+                          aria-hidden="true"
+                        />
+                        {bortnyeGroupTitle(bortnye[0].group)}
+                        <span className="stany-bortnye-list__group-count">
+                          {bortnye.length}
+                        </span>
+                      </h4>
+                      <div className="stany-bortnye-list__chips">
+                        {bortnye.map((record) => {
+                          const active = selectedBortnyId === record.id;
+                          return (
+                            <button
+                              key={record.id}
+                              type="button"
+                              className={`stany-bortnye-chip${active ? ' is-selected' : ''}`}
+                              style={
+                                { '--stany-bortny-color': record.color } as CSSProperties
+                              }
+                              aria-pressed={active}
+                              title={record.uhozhya.join(' · ')}
+                              onClick={() => selectBortny(record)}
+                            >
+                              <span className="stany-bortnye-chip__mark" aria-hidden="true" />
+                              <span className="stany-bortnye-chip__text">
+                                <span className="stany-bortnye-chip__name">{record.title}</span>
+                                <span className="stany-bortnye-chip__meta">
+                                  {record.entries.join(' · ')} · {record.pages}
+                                </span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  </div>
+                </details>
+              )}
+
               <aside
                 className="stany-panel"
                 role="tabpanel"
@@ -1652,6 +1763,11 @@ export function StanySection() {
                   <StanyBoundaryCard
                     boundary={selectedBoundary}
                     onClose={() => setSelectedBoundaryId(null)}
+                  />
+                ) : selectedBortny !== null ? (
+                  <StanyBortnyCard
+                    record={selectedBortny}
+                    onClose={() => setSelectedBortnyId(null)}
                   />
                 ) : (
                   <>
@@ -1735,6 +1851,12 @@ export function StanySection() {
                     Граница уезда — реконструкция по словесному описанию издания 2017 г. (с. 10–11, со
                     ссылкой на Гераклитова, 1938, с. 13), не архивная межа и не современная
                     административная граница.
+                  </p>
+                )}
+                {revision.id === 'r1624' && (
+                  <p>
+                    Бортные ухожья Сыресей — схема по словесному описанию писцовой книги 1624–26 гг.,
+                    не архивная межа; площади не определяются.
                   </p>
                 )}
                 <p>Границы станов — реконструкция по спискам деревень, а не архивная межа.</p>

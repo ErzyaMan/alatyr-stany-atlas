@@ -78,6 +78,25 @@ export interface StanyBoundary {
   note: string;
 }
 
+export type StanyBortnyHydronym = StanyHydronym;
+
+export interface StanyBortny {
+  id: string;
+  revision: 'r1624';
+  stan: string;
+  group: string;
+  color: string;
+  title: string;
+  entries: string[];
+  pages: string;
+  villageNames: string[];
+  holders: string[];
+  uhozhya: string[];
+  quote: string;
+  hydronyms: StanyBortnyHydronym[];
+  note: string;
+}
+
 export interface StanyUyezd {
   id: string;
   revision: 'r1624';
@@ -129,5 +148,6 @@ export interface StanyData {
   settlements: StanySettlement[];
   boundaries: StanyBoundary[];
   uyezds: StanyUyezd[];
+  bortnye: StanyBortny[];
   revisions: StanyRevision[];
 }

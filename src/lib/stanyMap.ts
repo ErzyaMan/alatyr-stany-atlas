@@ -3,6 +3,7 @@ import type {
   StanyBackdrop,
   StanyBoundary,
   StanyBoundaryGeometry,
+  StanyBortny,
   StanyData,
   StanyRevision,
   StanySettlement,
@@ -165,6 +166,26 @@ export function uyezdsForRevision(
     return [];
   }
   return uyezds.filter((uyezd) => uyezd.revision === revisionId);
+}
+
+/** Titles of the groups of bortnye uhozhya records. */
+export const STANY_BORTNYE_GROUP_TITLES: Readonly<Record<string, string>> = {
+  syresi: 'Бортные ухожья Сыресей (№ 158–162, 181)',
+};
+
+export function bortnyeGroupTitle(group: string): string {
+  return STANY_BORTNYE_GROUP_TITLES[group] ?? group;
+}
+
+/** Bortnye uhozhya records of one revision; missing layers are treated as empty. */
+export function bortnyeForRevision(
+  bortnye: ReadonlyArray<StanyBortny> | null | undefined,
+  revisionId: string,
+): StanyBortny[] {
+  if (bortnye === null || bortnye === undefined) {
+    return [];
+  }
+  return bortnye.filter((record) => record.revision === revisionId);
 }
 
 /** Whole square kilometres with a non-breaking space between thousands: 15100.3 -> «15 100». */

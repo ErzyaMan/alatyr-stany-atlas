@@ -50,6 +50,18 @@ describe('zoom-compensated SVG strokes', () => {
     expect(block('.stany-boundary__geometry {')).toContain('font-size: 12px;');
   });
 
+  it('styles the bortnye toggle, list, card and disclaimer', () => {
+    expect(block('.stany-bortnye-toggle {')).toContain('border-radius: 999px;');
+    expect(block('.stany-bortnye-toggle.is-on {')).toContain('#8a5a2b');
+    expect(block('.stany-bortnye-list {')).toContain('border: 1px solid var(--border);');
+    expect(block('.stany-bortnye-chip {')).toContain('width: 100%;');
+    expect(block('.stany-bortny__quote {')).toContain(
+      'border-left: 3px solid var(--stany-bortny-color, #8a5a2b);',
+    );
+    expect(block('.stany-bortny__hydronyms {')).toContain('list-style: none;');
+    expect(block('.stany-bortny__disclaimer {')).toContain('#8a5a2b');
+  });
+
   it('keeps hover and focus boundary widths constant', () => {
     expect(block('.stany-boundary-group.is-selected .stany-boundary__line {')).toContain(
       `stroke-width: calc(3px * ${INV})`,
