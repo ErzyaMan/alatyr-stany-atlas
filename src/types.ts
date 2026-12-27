@@ -48,17 +48,32 @@ export interface StanyAnchor {
 
 export type StanyBoundaryConfidence = 'средняя' | 'низкая';
 
+export type StanyBoundaryGeometry = 'solid' | 'dashed' | 'none';
+
+export type StanyHydronymStatus = 'опознан' | 'предположительно' | 'не опознан';
+
+export interface StanyHydronym {
+  old: string;
+  modern: string;
+  status: StanyHydronymStatus;
+  source: string;
+}
+
 export interface StanyBoundary {
   id: string;
   revision: 'r1624';
   stan: string;
+  group: string;
+  color: string;
   title: string;
   entries: string[];
   pages: string;
   villageNames: string[];
   quote: string;
   confidence: StanyBoundaryConfidence;
+  geometry: StanyBoundaryGeometry;
   anchors: StanyAnchor[];
+  hydronyms: StanyHydronym[];
   polygons: [number, number][][];
   note: string;
 }

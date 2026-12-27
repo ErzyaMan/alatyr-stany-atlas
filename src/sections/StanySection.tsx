@@ -46,8 +46,11 @@ import {
 import {
   STANY_STATUS_LABELS,
   boundariesForRevision,
+  groupBoundaries,
+  hasBoundaryGeometry,
   isPlaced,
   markerUnit,
+  mezhiiGeometryLabel,
   normalizeZoom,
   pickDefaultRevision,
   pickDefaultStan,
@@ -288,6 +291,18 @@ export function StanySection() {
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [layersOpen]);
+
+  // The expanded list of mezhii sits above the panel, so a freshly opened
+  // boundary card would otherwise be pushed below the visible scroll area.
+  useEffect(() => {
+    if (selectedBoundaryId === null) {
+      return;
+    }
+    const card = document.querySelector('.stany-boundary-card');
+    if (card instanceof HTMLElement) {
+      card.scrollIntoView({ block: 'start' });
+    }
+  }, [selectedBoundaryId]);
 
   const revision = useMemo(
     () => (data ? data.revisions.find((r) => r.year === year) ?? pickDefaultRevision(data) : null),
@@ -938,7 +953,9 @@ export function StanySection() {
   const total = stan.villages.length;
   const baseUrl = import.meta.env.BASE_URL;
   const boundaries = boundariesForRevision(data.boundaries, revision.id);
+  const boundaryGroups = groupBoundaries(boundaries);
   const visibleBoundaries = revision.id === 'r1624' && showBoundaries ? boundaries : [];
+  const drawnBoundaries = visibleBoundaries.filter(hasBoundaryGeometry);
   const selectedBoundary =
     visibleBoundaries.find((boundary) => boundary.id === selectedBoundaryId) ?? null;
   const uyezds = uyezdsForRevision(data.uyezds, revision.id);
@@ -1156,10 +1173,11 @@ export function StanySection() {
                       );
                     })}
 
-                    {visibleBoundaries.map((boundary) => (
+                    {drawnBoundaries.map((boundary) => (
                       <g
                         key={boundary.id}
-                        className={`stany-boundary-group${selectedBoundaryId === boundary.id ? ' is-selected' : ''}`}
+                        className={`stany-boundary-group is-${boundary.geometry}${selectedBoundaryId === boundary.id ? ' is-selected' : ''}`}
+                        style={{ '--stany-mezh-color': boundary.color } as CSSProperties}
                         role="button"
                         tabIndex={0}
                         aria-label={`Межа: ${boundary.title} (реконструкция)`}
@@ -1549,6 +1567,63 @@ export function StanySection() {
                   <span className="stany-uyezd-toggle__swatch" aria-hidden="true" />
                   Граница уезда, 1624: реконструкция
                 </button>
+              )}
+
+              {revision.id === 'r1624' && showBoundaries && boundaries.length > 0 && (
+                <details className="stany-mezhii-list">
+                  <summary className="stany-mezhii-list__summary">
+                    Список меж 1624–26 ({boundaries.length})
+                  </summary>
+                  <div className="stany-mezhii-list__body">
+                    {boundaryGroups.map((group) => (
+                      <section
+                        key={group.id}
+                        className="stany-mezhii-list__group"
+                        aria-label={group.title}
+                      >
+                        <h4 className="stany-mezhii-list__group-title">
+                          <span
+                            className="stany-mezhii-list__group-swatch"
+                            style={{ background: group.color }}
+                            aria-hidden="true"
+                          />
+                          {group.title}
+                          <span className="stany-mezhii-list__group-count">
+                            {group.boundaries.length}
+                          </span>
+                        </h4>
+                        <div className="stany-mezhii-list__chips">
+                          {group.boundaries.map((boundary) => {
+                            const active = selectedBoundaryId === boundary.id;
+                            return (
+                              <button
+                                key={boundary.id}
+                                type="button"
+                                className={`stany-mezhii-chip${active ? ' is-selected' : ''}`}
+                                style={{ '--stany-mezh-color': boundary.color } as CSSProperties}
+                                aria-pressed={active}
+                                title={mezhiiGeometryLabel(boundary.geometry)}
+                                onClick={() => selectBoundary(boundary)}
+                              >
+                                <span
+                                  className={`stany-mezhii-chip__line is-${boundary.geometry}`}
+                                  aria-hidden="true"
+                                />
+                                <span className="stany-mezhii-chip__text">
+                                  <span className="stany-mezhii-chip__name">{boundary.title}</span>
+                                  <span className="stany-mezhii-chip__meta">
+                                    {boundary.entries.join(' · ')} · {boundary.pages}
+                                    {boundary.geometry === 'none' ? ' · без контура' : ''}
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                </details>
               )}
 
               <aside

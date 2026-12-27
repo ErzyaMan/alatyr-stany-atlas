@@ -38,7 +38,7 @@ function allVillages(): YearVillage[] {
 
 describe('stany.json contract', () => {
   it('contains the seven revisions in chronological order', () => {
-    expect(DATA.version).toBe(5);
+    expect(DATA.version).toBe(6);
     expect(DATA.revisions.map((r) => r.year)).toEqual(YEARS);
     expect(DATA.revisions.map((r) => r.id)).toEqual([
       'r1624',
@@ -369,14 +369,26 @@ describe('stany.json contract', () => {
     expect(syr.map((r) => r.year)).toEqual([1671, 1719, 1745, 1762]);
   });
 
-  it('contains the five pilot mezhii of the 1624-26 layer', () => {
-    expect(DATA.boundaries).toHaveLength(5);
-    expect(new Set(DATA.boundaries.map((b) => b.id)).size).toBe(5);
+  it('contains all 29 mezhii of the Verkhopyanskaya group in the 1624-26 layer', () => {
+    expect(DATA.boundaries).toHaveLength(29);
+    expect(new Set(DATA.boundaries.map((b) => b.id)).size).toBe(29);
+    expect(new Set(DATA.boundaries.map((b) => b.group))).toEqual(new Set(['verkhopyanskaya']));
+    expect(new Set(DATA.boundaries.map((b) => b.color))).toEqual(new Set(['#8a2f6b']));
+    expect(DATA.boundaries.filter((b) => b.geometry === 'dashed')).toHaveLength(21);
+    expect(DATA.boundaries.filter((b) => b.geometry === 'none')).toHaveLength(8);
+    expect(DATA.boundaries.filter((b) => b.geometry === 'solid')).toHaveLength(0);
+
     const niz = rev(1624).stany.find((s) => s.id === 'nizsursky')!;
     const layerNames = new Set(niz.villages.map((v) => v.name));
+    expect(layerNames.size).toBe(34);
+    const statuses = new Set<string>();
     for (const b of DATA.boundaries) {
       expect(b.revision).toBe('r1624');
       expect(b.stan).toBe('nizsursky');
+      expect(b.group).toBe('verkhopyanskaya');
+      expect(b.color).toBe('#8a2f6b');
+      expect(b.title.trim()).not.toBe('');
+      expect(b.pages).toMatch(/^с\. \d+(–\d+)?$/);
       expect(b.quote.trim()).not.toBe('');
       expect(b.note.trim()).not.toBe('');
       expect(['средняя', 'низкая']).toContain(b.confidence);
@@ -384,6 +396,26 @@ describe('stany.json contract', () => {
       expect(b.villageNames.length).toBeGreaterThan(0);
       for (const name of b.villageNames) {
         expect(layerNames.has(name)).toBe(true);
+      }
+      expect(['solid', 'dashed', 'none']).toContain(b.geometry);
+      expect(b.hydronyms.length).toBeGreaterThan(0);
+      for (const h of b.hydronyms) {
+        expect(h.old.trim()).not.toBe('');
+        expect(h.modern.trim()).not.toBe('');
+        expect(h.source.trim()).not.toBe('');
+        expect(h.old).not.toContain('заголовок');
+        expect(['опознан', 'предположительно', 'не опознан']).toContain(h.status);
+        statuses.add(h.status);
+        if (h.status === 'не опознан') {
+          expect(h.modern).toBe('не опознан');
+        } else {
+          expect(h.modern).not.toBe('не опознан');
+        }
+      }
+      if (b.geometry === 'none') {
+        expect(b.anchors).toEqual([]);
+        expect(b.polygons).toEqual([]);
+        continue;
       }
       expect(b.anchors.length).toBeGreaterThan(0);
       for (const anchor of b.anchors) {
@@ -405,13 +437,67 @@ describe('stany.json contract', () => {
         }
       }
     }
-    expect(DATA.boundaries.flatMap((b) => b.villageNames).sort()).toEqual([
-      'Иванова Урусова', 'Кечюшева', 'Нижняя', 'Ордатово',
-      'Сыресева, а Тулупова тож', 'Тарасова',
-    ].sort());
+    expect(statuses).toEqual(new Set(['опознан', 'предположительно', 'не опознан']));
+
+    const allEntries = DATA.boundaries.flatMap((b) => b.entries);
+    const expectedEntries = [
+      ...Array.from({ length: 33 }, (_, i) => `№ ${i + 1}`),
+      '№ 32*',
+    ].sort();
+    expect(allEntries).toHaveLength(34);
+    expect([...allEntries].sort()).toEqual(expectedEntries);
+    const allVillageNames = DATA.boundaries.flatMap((b) => b.villageNames);
+    expect(allVillageNames).toHaveLength(34);
+    expect([...allVillageNames].sort()).toEqual([...layerNames].sort());
+
+    const byId = new Map(DATA.boundaries.map((b) => [b.id, b]));
+    for (const [id, entries] of [
+      ['kechyusheva-urusova', ['№ 2', '№ 3']],
+      ['chukaly-selishcha', ['№ 12', '№ 13']],
+      ['orzhadeeva-polyana', ['№ 18', '№ 19']],
+      ['zaozerskaya-novat', ['№ 28', '№ 29']],
+      ['tarasova', ['№ 32*', '№ 32']],
+    ] as const) {
+      expect(byId.get(id)?.entries).toEqual([...entries]);
+    }
+    const tarasova = byId.get('tarasova')!;
+    expect(tarasova.pages).toBe('с. 146–148');
+    expect(tarasova.villageNames).toEqual(['Тарасова', 'Пиченея, Пахмусова тож']);
+    const maresevo = byId.get('maresevo-card')!;
+    expect(maresevo.geometry).toBe('none');
+    expect(maresevo.anchors).toEqual([]);
+    expect(maresevo.polygons).toEqual([]);
+    expect(maresevo.note).toContain('межи');
+
+    function hydronym(id: string, oldName: string) {
+      const found = byId.get(id)?.hydronyms.find((h) => h.old === oldName);
+      expect(found, `${id}: ${oldName}`).toBeDefined();
+      return found!;
+    }
+    expect(hydronym('staraya-baeva', 'Алатырь')).toMatchObject({
+      modern: 'Алатырь',
+      status: 'опознан',
+    });
+    expect(hydronym('permeyeva', 'Азанка (Заня, Азаня)')).toMatchObject({
+      modern: 'Азанка',
+      status: 'опознан',
+    });
+    expect(hydronym('bakshandino', 'Малая Медяна')).toMatchObject({
+      modern: 'Малая Медяна',
+      status: 'опознан',
+    });
+    expect(hydronym('ordatovo', 'Уноровлея')).toMatchObject({
+      modern: 'Норелей',
+      status: 'опознан',
+    });
+    expect(hydronym('pozharka', 'Пьяна')).toMatchObject({
+      modern: 'Пьяна',
+      status: 'опознан',
+    });
+
     for (const revision of DATA.revisions) {
       expect(boundariesForRevision(DATA.boundaries, revision.id)).toHaveLength(
-        revision.id === 'r1624' ? 5 : 0,
+        revision.id === 'r1624' ? 29 : 0,
       );
     }
   });

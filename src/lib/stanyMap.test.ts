@@ -620,13 +620,19 @@ describe('settlement helpers', () => {
       id: 'b1',
       revision: 'r1624',
       stan: 'nizsursky',
+      group: 'verkhopyanskaya',
+      color: '#8a2f6b',
       title: 'Тест',
       entries: ['№ 1'],
       pages: 'с. 1',
       villageNames: ['д. Тест'],
       quote: 'цитата',
       confidence: 'средняя',
+      geometry: 'dashed',
       anchors: [],
+      hydronyms: [
+        { old: 'Меня', modern: 'Меня', status: 'опознан', source: 'OSM' },
+      ],
       polygons: [[[0, 0], [1, 0], [1, 1]]],
       note: 'примечание',
     };
@@ -635,6 +641,77 @@ describe('settlement helpers', () => {
     expect(boundariesForRevision([boundary], 'r1671')).toEqual([]);
     expect(boundariesForRevision(undefined, 'r1624')).toEqual([]);
     expect(boundariesForRevision(null, 'r1624')).toEqual([]);
+  });
+
+  it('groups mezhii by division and checks mapped geometry', async () => {
+    const helperModule = (await import('./stanyMap')) as unknown as {
+      groupBoundaries?: (items: StanyBoundary[]) => Array<{
+        id: string;
+        title: string;
+        color: string;
+        boundaries: StanyBoundary[];
+      }>;
+      hasBoundaryGeometry?: (item: StanyBoundary) => boolean;
+      mezhiiGeometryLabel?: (geometry: string) => string;
+    };
+    expect(typeof helperModule.groupBoundaries).toBe('function');
+    expect(typeof helperModule.hasBoundaryGeometry).toBe('function');
+    expect(typeof helperModule.mezhiiGeometryLabel).toBe('function');
+    if (
+      helperModule.groupBoundaries === undefined ||
+      helperModule.hasBoundaryGeometry === undefined ||
+      helperModule.mezhiiGeometryLabel === undefined
+    ) {
+      return;
+    }
+    const base: StanyBoundary = {
+      id: 'a',
+      revision: 'r1624',
+      stan: 'nizsursky',
+      group: 'verkhopyanskaya',
+      color: '#8a2f6b',
+      title: 'А',
+      entries: ['№ 1'],
+      pages: 'с. 1',
+      villageNames: ['А'],
+      quote: 'цитата',
+      confidence: 'низкая',
+      geometry: 'dashed',
+      anchors: [],
+      hydronyms: [
+        { old: 'Дерлея', modern: 'не опознан', status: 'не опознан', source: 'издание' },
+      ],
+      polygons: [[[0, 0], [1, 0], [1, 1]]],
+      note: 'примечание',
+    };
+    const second: StanyBoundary = { ...base, id: 'b', title: 'Б' };
+    const none: StanyBoundary = { ...base, id: 'c', title: 'В', geometry: 'none', polygons: [] };
+    const other: StanyBoundary = {
+      ...base,
+      id: 'd',
+      title: 'Г',
+      group: 'verkhoolatyrskaya',
+      color: '#123456',
+      geometry: 'solid',
+    };
+
+    const groups = helperModule.groupBoundaries([base, none, second, other]);
+    expect(groups.map((g) => g.id)).toEqual(['verkhopyanskaya', 'verkhoolatyrskaya']);
+    expect(groups[0].title).toBe('Верхопьянская мордва (№ 1–33, 32*)');
+    expect(groups[0].color).toBe('#8a2f6b');
+    expect(groups[0].boundaries.map((b) => b.id)).toEqual(['a', 'c', 'b']);
+    expect(groups[1].title).toBe('verkhoolatyrskaya');
+    expect(groups[1].color).toBe('#123456');
+
+    expect(helperModule.hasBoundaryGeometry(base)).toBe(true);
+    expect(helperModule.hasBoundaryGeometry(other)).toBe(true);
+    expect(helperModule.hasBoundaryGeometry(none)).toBe(false);
+    expect(helperModule.hasBoundaryGeometry({ ...base, polygons: [] })).toBe(false);
+
+    expect(helperModule.mezhiiGeometryLabel('dashed').toLowerCase()).toContain('условный');
+    expect(helperModule.mezhiiGeometryLabel('dashed').toLowerCase()).toContain('пунктир');
+    expect(helperModule.mezhiiGeometryLabel('solid').toLowerCase()).toContain('сплошной');
+    expect(helperModule.mezhiiGeometryLabel('none').toLowerCase()).toContain('не строится');
   });
 
   it('filters uyezds by revision and formats the area', () => {

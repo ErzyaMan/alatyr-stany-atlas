@@ -32,6 +32,24 @@ describe('zoom-compensated SVG strokes', () => {
     expect(line).not.toMatch(/stroke-dasharray:\s*\d/);
   });
 
+  it('colours mezhii from the boundary colour variable and supports solid lines', () => {
+    const line = block('.stany-boundary__line {');
+    expect(line).toContain('stroke: var(--stany-mezh-color, #8a2f6b);');
+    expect(block('.stany-boundary__fill {')).toContain(
+      'fill: var(--stany-mezh-color, #8a2f6b);',
+    );
+    expect(block('.stany-boundary-group.is-solid .stany-boundary__line {')).toContain(
+      'stroke-dasharray: none;',
+    );
+  });
+
+  it('styles the mezhii list and the hydronym chain', () => {
+    expect(block('.stany-mezhii-list {')).toContain('border: 1px solid var(--border);');
+    expect(block('.stany-mezhii-chip {')).toContain('width: 100%;');
+    expect(block('.stany-boundary__hydronyms {')).toContain('list-style: none;');
+    expect(block('.stany-boundary__geometry {')).toContain('font-size: 12px;');
+  });
+
   it('keeps hover and focus boundary widths constant', () => {
     expect(block('.stany-boundary-group.is-selected .stany-boundary__line {')).toContain(
       `stroke-width: calc(3px * ${INV})`,

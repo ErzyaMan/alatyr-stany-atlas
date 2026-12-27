@@ -2,6 +2,7 @@ import type {
   Stan,
   StanyBackdrop,
   StanyBoundary,
+  StanyBoundaryGeometry,
   StanyData,
   StanyRevision,
   StanySettlement,
@@ -103,6 +104,56 @@ export function boundariesForRevision(
     return [];
   }
   return boundaries.filter((boundary) => boundary.revision === revisionId);
+}
+
+/** Titles of the Mordvin divisions whose mezhii are reconstructed on the map. */
+export const STANY_MEZHII_GROUP_TITLES: Readonly<Record<string, string>> = {
+  verkhopyanskaya: 'Верхопьянская мордва (№ 1–33, 32*)',
+};
+
+export function mezhiiGroupTitle(group: string): string {
+  return STANY_MEZHII_GROUP_TITLES[group] ?? group;
+}
+
+export interface MezhiiGroup {
+  id: string;
+  title: string;
+  color: string;
+  boundaries: StanyBoundary[];
+}
+
+/** Groups mezhii by their Mordvin division, keeping first-seen group and record order. */
+export function groupBoundaries(boundaries: ReadonlyArray<StanyBoundary>): MezhiiGroup[] {
+  const groups = new Map<string, MezhiiGroup>();
+  for (const boundary of boundaries) {
+    const existing = groups.get(boundary.group);
+    if (existing !== undefined) {
+      existing.boundaries.push(boundary);
+      continue;
+    }
+    groups.set(boundary.group, {
+      id: boundary.group,
+      title: mezhiiGroupTitle(boundary.group),
+      color: boundary.color,
+      boundaries: [boundary],
+    });
+  }
+  return [...groups.values()];
+}
+
+/** True when the boundary has a drawn contour on the map. */
+export function hasBoundaryGeometry(boundary: StanyBoundary): boolean {
+  return boundary.geometry !== 'none' && boundary.polygons.length > 0;
+}
+
+export function mezhiiGeometryLabel(geometry: StanyBoundaryGeometry): string {
+  if (geometry === 'solid') {
+    return 'Сплошной контур: опорные пункты опознаны';
+  }
+  if (geometry === 'dashed') {
+    return 'Условный пунктир: опорные пункты опознаны не все';
+  }
+  return 'Без контура: надёжных опорных пунктов нет, контур не строится';
 }
 
 /** Uyezd borders belonging to one revision; missing uyezds are treated as empty. */
