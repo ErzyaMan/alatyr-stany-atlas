@@ -809,9 +809,13 @@ describe('stany.json contract', () => {
       'устье Потшаны',
       'Нижневская дорога',
     ]);
-    expect(shared.ring).toHaveLength(32);
+    expect(shared.ring).toHaveLength(43);
     expect(shared.ring[0]).toEqual([46.4077, 55.0731]);
     expect(shared.ring[24]).toEqual([46.43706, 55.09171]);
+    expect(shared.ring[25]).toEqual([46.45002, 55.09274]);
+    expect(shared.ring[35]).toEqual([46.41594, 55.16098]);
+    expect(shared.ring[36]).toEqual([46.405, 55.16]);
+    expect(shared.ring[41]).toEqual([46.31, 55.12]);
     expect(shared.ring[shared.ring.length - 1]).toEqual([46.3105, 55.0798]);
     for (const [lon, lat] of shared.ring) {
       const p = projectToCanvas(lon, lat, DATA.backdrop);
