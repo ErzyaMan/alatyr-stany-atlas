@@ -645,7 +645,7 @@ describe('settlement helpers', () => {
       source: 'источник',
       disclaimer: 'дисклеймер',
       note: 'примечание',
-      areaKm2: 14954.3,
+      areaKm2: 15100.3,
       anchors: [],
       ring: [[45.3, 55.4], [46.7, 54.5], [46.8, 53.4]],
     };
@@ -654,7 +654,7 @@ describe('settlement helpers', () => {
     expect(uyezdsForRevision([uyezd], 'r1762')).toEqual([]);
     expect(uyezdsForRevision(undefined, 'r1624')).toEqual([]);
     expect(uyezdsForRevision(null, 'r1624')).toEqual([]);
-    expect(formatAreaKm2(14954.3)).toBe('14\u00a0954');
+    expect(formatAreaKm2(15100.3)).toBe('15\u00a0100');
     expect(formatAreaKm2(999)).toBe('999');
   });
 });

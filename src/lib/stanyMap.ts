@@ -116,7 +116,7 @@ export function uyezdsForRevision(
   return uyezds.filter((uyezd) => uyezd.revision === revisionId);
 }
 
-/** Whole square kilometres with a non-breaking space between thousands: 14954.3 -> «14 954». */
+/** Whole square kilometres with a non-breaking space between thousands: 15100.3 -> «15 100». */
 export function formatAreaKm2(areaKm2: number): string {
   return String(Math.round(areaKm2)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 }

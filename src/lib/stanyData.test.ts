@@ -429,8 +429,8 @@ describe('stany.json contract', () => {
     expect(uyezd.note).toContain('Райка');
     expect(uyezd.note).toContain('Панша');
     expect(uyezd.note).toContain('Озерки');
-    expect(uyezd.areaKm2).toBe(14954.3);
-    expect(uyezd.ring).toHaveLength(1904);
+    expect(uyezd.areaKm2).toBe(15100.3);
+    expect(uyezd.ring).toHaveLength(1894);
     expect(uyezd.ring[0]).not.toEqual(uyezd.ring[uyezd.ring.length - 1]);
     expect(uyezd.anchors).toHaveLength(12);
     for (const anchor of uyezd.anchors) {
