@@ -9,6 +9,7 @@ import {
   pickDefaultStan,
   projectToCanvas,
   settlementIndex,
+  uyezdsForRevision,
   villagePagesLabel,
 } from './stanyMap';
 
@@ -37,7 +38,7 @@ function allVillages(): YearVillage[] {
 
 describe('stany.json contract', () => {
   it('contains the seven revisions in chronological order', () => {
-    expect(DATA.version).toBe(4);
+    expect(DATA.version).toBe(5);
     expect(DATA.revisions.map((r) => r.year)).toEqual(YEARS);
     expect(DATA.revisions.map((r) => r.id)).toEqual([
       'r1624',
@@ -411,6 +412,46 @@ describe('stany.json contract', () => {
     for (const revision of DATA.revisions) {
       expect(boundariesForRevision(DATA.boundaries, revision.id)).toHaveLength(
         revision.id === 'r1624' ? 5 : 0,
+      );
+    }
+  });
+
+  it('contains the reconstructed 1624 uyezd border', () => {
+    expect(DATA.uyezds).toHaveLength(1);
+    const uyezd = DATA.uyezds[0];
+    expect(uyezd.id).toBe('alatyr-uezd');
+    expect(uyezd.revision).toBe('r1624');
+    expect(uyezd.title.trim()).not.toBe('');
+    expect(uyezd.source).toContain('Гераклитова');
+    expect(uyezd.source).toContain('2017');
+    expect(uyezd.disclaimer).toContain('не архивная межа');
+    expect(uyezd.disclaimer).toContain('не современная административная граница');
+    expect(uyezd.note).toContain('Райка');
+    expect(uyezd.note).toContain('Панша');
+    expect(uyezd.note).toContain('Озерки');
+    expect(uyezd.areaKm2).toBe(14954.3);
+    expect(uyezd.ring).toHaveLength(1904);
+    expect(uyezd.ring[0]).not.toEqual(uyezd.ring[uyezd.ring.length - 1]);
+    expect(uyezd.anchors).toHaveLength(12);
+    for (const anchor of uyezd.anchors) {
+      expect(anchor.name.trim()).not.toBe('');
+      expect(anchor.modern.trim()).not.toBe('');
+      const p = projectToCanvas(anchor.lon, anchor.lat, DATA.backdrop);
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThanOrEqual(DATA.backdrop.width);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThanOrEqual(DATA.backdrop.height);
+    }
+    for (const [lon, lat] of uyezd.ring) {
+      const p = projectToCanvas(lon, lat, DATA.backdrop);
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThanOrEqual(DATA.backdrop.width);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThanOrEqual(DATA.backdrop.height);
+    }
+    for (const revision of DATA.revisions) {
+      expect(uyezdsForRevision(DATA.uyezds, revision.id)).toHaveLength(
+        revision.id === 'r1624' ? 1 : 0,
       );
     }
   });

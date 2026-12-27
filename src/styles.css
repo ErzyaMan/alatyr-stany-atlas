@@ -877,6 +877,135 @@ button:disabled {
   stroke-width: calc(4px * var(--stany-inv-zoom, 1));
 }
 
+.stany-uyezd-toggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 12px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.stany-uyezd-toggle:hover {
+  border-color: #1b4d6b;
+  background: rgba(27, 77, 107, 0.08);
+}
+
+.stany-uyezd-toggle.is-on {
+  border-color: #1b4d6b;
+  background: rgba(27, 77, 107, 0.1);
+}
+
+.stany-uyezd-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stany-uyezd-toggle__swatch {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #1b4d6b 0 6px, transparent 6px 9px, #1b4d6b 9px 11px, transparent 11px 14px) center / 14px 2.5px no-repeat;
+  color: #1b4d6b;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stany-uyezd-toggle.is-on .stany-uyezd-toggle__swatch {
+  background-color: rgba(27, 77, 107, 0.14);
+  box-shadow: inset 0 0 0 1px #1b4d6b;
+}
+
+.stany-uyezd-toggle.is-on .stany-uyezd-toggle__swatch::after {
+  content: '✓';
+}
+
+.stany-uyezd-group {
+  cursor: pointer;
+}
+
+.stany-uyezd__fill {
+  fill: #1b4d6b;
+  fill-opacity: calc(0.06 * var(--stany-inv-zoom, 1));
+  stroke: none;
+  pointer-events: none;
+  transition: fill-opacity 0.16s ease;
+}
+
+.stany-uyezd__line {
+  fill: none;
+  stroke: #1b4d6b;
+  stroke-width: calc(2.6px * var(--stany-inv-zoom, 1));
+  stroke-dasharray: calc(10px * var(--stany-inv-zoom, 1)) calc(5px * var(--stany-inv-zoom, 1)) calc(2.5px * var(--stany-inv-zoom, 1)) calc(5px * var(--stany-inv-zoom, 1));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  transition: stroke-width 0.16s ease;
+}
+
+.stany-uyezd__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: calc(24px * var(--stany-inv-zoom, 1));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.stany-uyezd-group:hover .stany-uyezd__fill,
+.stany-uyezd-group.is-selected .stany-uyezd__fill {
+  fill-opacity: calc(0.1 * var(--stany-inv-zoom, 1));
+}
+
+.stany-uyezd-group:hover .stany-uyezd__line,
+.stany-uyezd-group.is-selected .stany-uyezd__line {
+  stroke-width: calc(3.4px * var(--stany-inv-zoom, 1));
+}
+
+.stany-uyezd-group:focus-visible {
+  outline: none;
+}
+
+.stany-uyezd-group:focus-visible .stany-uyezd__fill {
+  fill-opacity: calc(0.12 * var(--stany-inv-zoom, 1));
+}
+
+.stany-uyezd-group:focus-visible .stany-uyezd__line {
+  stroke-width: calc(4px * var(--stany-inv-zoom, 1));
+}
+
+.stany-uyezd__meta {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stany-uyezd__source {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
 .stany-panel {
   flex: none;
   min-width: 0;
@@ -1536,7 +1665,10 @@ button:disabled {
   .stany-tab,
   .stany-cell,
   .stany-legend__btn,
+  .stany-uyezd-toggle,
   .stany-mezhii-toggle,
+  .stany-uyezd__fill,
+  .stany-uyezd__line,
   .stany-boundary__fill,
   .stany-boundary__line,
   .stany-village,

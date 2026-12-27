@@ -63,6 +63,18 @@ export interface StanyBoundary {
   note: string;
 }
 
+export interface StanyUyezd {
+  id: string;
+  revision: 'r1624';
+  title: string;
+  source: string;
+  disclaimer: string;
+  note: string;
+  areaKm2: number;
+  anchors: StanyAnchor[];
+  ring: [number, number][];
+}
+
 export interface Stan {
   id: string;
   name: string;
@@ -101,5 +113,6 @@ export interface StanyData {
   backdrop: StanyBackdrop;
   settlements: StanySettlement[];
   boundaries: StanyBoundary[];
+  uyezds: StanyUyezd[];
   revisions: StanyRevision[];
 }

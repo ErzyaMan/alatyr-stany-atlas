@@ -6,6 +6,7 @@ import type {
   StanyRevision,
   StanySettlement,
   StanyStatus,
+  StanyUyezd,
   StanyVillage,
 } from '../types';
 
@@ -102,6 +103,22 @@ export function boundariesForRevision(
     return [];
   }
   return boundaries.filter((boundary) => boundary.revision === revisionId);
+}
+
+/** Uyezd borders belonging to one revision; missing uyezds are treated as empty. */
+export function uyezdsForRevision(
+  uyezds: ReadonlyArray<StanyUyezd> | null | undefined,
+  revisionId: string,
+): StanyUyezd[] {
+  if (uyezds === null || uyezds === undefined) {
+    return [];
+  }
+  return uyezds.filter((uyezd) => uyezd.revision === revisionId);
+}
+
+/** Whole square kilometres with a non-breaking space between thousands: 14954.3 -> «14 954». */
+export function formatAreaKm2(areaKm2: number): string {
+  return String(Math.round(areaKm2)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 }
 
 /** Default stan: nizsursky when present, otherwise the first one. */

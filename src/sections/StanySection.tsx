@@ -8,7 +8,13 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { StanyBoundary, StanyData, StanySettlement, StanyVillage } from '../types';
+import type {
+  StanyBoundary,
+  StanyData,
+  StanySettlement,
+  StanyUyezd,
+  StanyVillage,
+} from '../types';
 import { loadStanyData } from '../lib/data';
 import {
   TILE_RETRY_DELAYS_MS,
@@ -53,12 +59,14 @@ import {
   settlementIndex,
   settlementsById,
   stanLabelPoint,
+  uyezdsForRevision,
   villageAnnotation,
   villagePagesLabel,
   type SettlementRecord,
 } from '../lib/stanyMap';
 import { StanyBoundaryCard } from './StanyBoundaryCard';
 import { StanySettlementCard } from './StanySettlementCard';
+import { StanyUyezdCard } from './StanyUyezdCard';
 
 interface MapPointer {
   x: number;
@@ -133,6 +141,8 @@ export function StanySection() {
   const [selection, setSelection] = useState<StanySelection | null>(null);
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null);
+  const [showUyezd, setShowUyezd] = useState(true);
+  const [selectedUyezdId, setSelectedUyezdId] = useState<string | null>(null);
   const [mapNode, setMapNode] = useState<HTMLDivElement | null>(null);
   const [frame, setFrame] = useState({ width: 0, height: 0 });
   const [pageZoom, setPageZoom] = useState(1);
@@ -358,6 +368,7 @@ export function StanySection() {
     setStanId(null);
     setSelection(null);
     setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
     }
@@ -367,6 +378,7 @@ export function StanySection() {
     setStanId(nextStanId);
     setSelection(null);
     setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
@@ -375,6 +387,7 @@ export function StanySection() {
 
   const selectVillage = (nextStanId: string, key: string) => {
     setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
     setSheetOpen(true);
     if (revision === null) {
       return;
@@ -399,6 +412,7 @@ export function StanySection() {
 
   const selectPart = (settlement: StanySettlement, partId: string | null) => {
     setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
     setSheetOpen(true);
     if (partId === null) {
       setSelection({ settlementId: settlement.id, part: null, villageKey: null });
@@ -417,6 +431,7 @@ export function StanySection() {
 
   const openRecord = (record: SettlementRecord) => {
     setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
     setSheetOpen(true);
     setYear(record.year);
     setStanId(record.stanId);
@@ -430,6 +445,7 @@ export function StanySection() {
   const selectBoundary = (boundary: StanyBoundary) => {
     setSelection(null);
     setSelectedBoundaryId(boundary.id);
+    setSelectedUyezdId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
@@ -441,6 +457,23 @@ export function StanySection() {
       setSelectedBoundaryId(null);
     }
     setShowBoundaries((visible) => !visible);
+  };
+
+  const selectUyezd = (uyezd: StanyUyezd) => {
+    setSelection(null);
+    setSelectedBoundaryId(null);
+    setSelectedUyezdId(uyezd.id);
+    setSheetOpen(true);
+    if (panelRef.current !== null) {
+      panelRef.current.scrollTop = 0;
+    }
+  };
+
+  const toggleUyezd = () => {
+    if (showUyezd) {
+      setSelectedUyezdId(null);
+    }
+    setShowUyezd((visible) => !visible);
   };
 
   const mapFrame = () => (mapNode === null ? null : mapNode.getBoundingClientRect());
@@ -694,7 +727,7 @@ export function StanySection() {
     const target = event.target;
     if (
       target instanceof Element &&
-      target.closest('.stany-dot-group, .stany-boundary-group') !== null
+      target.closest('.stany-dot-group, .stany-boundary-group, .stany-uyezd-group') !== null
     ) {
       return;
     }
@@ -908,6 +941,9 @@ export function StanySection() {
   const visibleBoundaries = revision.id === 'r1624' && showBoundaries ? boundaries : [];
   const selectedBoundary =
     visibleBoundaries.find((boundary) => boundary.id === selectedBoundaryId) ?? null;
+  const uyezds = uyezdsForRevision(data.uyezds, revision.id);
+  const visibleUyezds = revision.id === 'r1624' && showUyezd ? uyezds : [];
+  const selectedUyezd = visibleUyezds.find((uyezd) => uyezd.id === selectedUyezdId) ?? null;
   const zoomLabel = formatZoomLabel(view.zoom);
   const failedVisible = tiles.reduce(
     (count, tile) => count + (failedTiles.has(tile.key) ? 1 : 0),
@@ -1087,6 +1123,35 @@ export function StanySection() {
                               />
                             );
                           })}
+                        </g>
+                      );
+                    })}
+
+                    {visibleUyezds.map((uyezd) => {
+                      const d = polygonToPath(uyezd.ring, backdrop);
+                      if (d === '') {
+                        return null;
+                      }
+                      const selected = selectedUyezdId === uyezd.id;
+                      return (
+                        <g
+                          key={uyezd.id}
+                          className={`stany-uyezd-group${selected ? ' is-selected' : ''}`}
+                          role="button"
+                          tabIndex={0}
+                          aria-label="Граница Алатырского уезда 1624 г. (реконструкция)"
+                          aria-pressed={selected}
+                          onClick={() => selectUyezd(uyezd)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              selectUyezd(uyezd);
+                            }
+                          }}
+                        >
+                          <path className="stany-uyezd__fill" d={d} />
+                          <path className="stany-uyezd__line" d={d} />
+                          <path className="stany-uyezd__hit" d={d} />
                         </g>
                       );
                     })}
@@ -1474,6 +1539,18 @@ export function StanySection() {
                 </button>
               )}
 
+              {revision.id === 'r1624' && (
+                <button
+                  type="button"
+                  className={`stany-uyezd-toggle${showUyezd ? ' is-on' : ''}`}
+                  aria-pressed={showUyezd}
+                  onClick={toggleUyezd}
+                >
+                  <span className="stany-uyezd-toggle__swatch" aria-hidden="true" />
+                  Граница уезда, 1624: реконструкция
+                </button>
+              )}
+
               <aside
                 className="stany-panel"
                 role="tabpanel"
@@ -1491,7 +1568,12 @@ export function StanySection() {
                   </p>
                 </header>
 
-                {selectedBoundary !== null ? (
+                {selectedUyezd !== null ? (
+                  <StanyUyezdCard
+                    uyezd={selectedUyezd}
+                    onClose={() => setSelectedUyezdId(null)}
+                  />
+                ) : selectedBoundary !== null ? (
                   <StanyBoundaryCard
                     boundary={selectedBoundary}
                     onClose={() => setSelectedBoundaryId(null)}
@@ -1571,6 +1653,13 @@ export function StanySection() {
                   <p>
                     Межи деревень — схема по словесному описанию межевых книг 1624–26 гг., а не архивная
                     межа.
+                  </p>
+                )}
+                {revision.id === 'r1624' && (
+                  <p>
+                    Граница уезда — реконструкция по словесному описанию издания 2017 г. (с. 10–11, со
+                    ссылкой на Гераклитова, 1938, с. 13), не архивная межа и не современная
+                    административная граница.
                   </p>
                 )}
                 <p>Границы станов — реконструкция по спискам деревень, а не архивная межа.</p>

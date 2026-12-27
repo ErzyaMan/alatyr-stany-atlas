@@ -44,4 +44,31 @@ describe('zoom-compensated SVG strokes', () => {
   it('keeps the invisible boundary hit area a constant on-screen width', () => {
     expect(block('.stany-boundary__hit {')).toContain(`stroke-width: calc(24px * ${INV})`);
   });
+
+  it('keeps the uyezd border, fill and hit area zoom-compensated', () => {
+    const line = block('.stany-uyezd__line {');
+    expect(line).toContain(`stroke-width: calc(2.6px * ${INV})`);
+    expect(line).toContain(
+      `stroke-dasharray: calc(10px * ${INV}) calc(5px * ${INV}) calc(2.5px * ${INV}) calc(5px * ${INV})`,
+    );
+    expect(line).not.toMatch(/stroke-width:\s*\d/);
+    expect(line).not.toMatch(/stroke-dasharray:\s*\d/);
+    expect(block('.stany-uyezd__fill {')).toContain(`fill-opacity: calc(0.06 * ${INV})`);
+    expect(block('.stany-uyezd__hit {')).toContain(`stroke-width: calc(24px * ${INV})`);
+    expect(block('.stany-uyezd-group:hover .stany-uyezd__fill,')).toContain(
+      `fill-opacity: calc(0.1 * ${INV})`,
+    );
+    expect(block('.stany-uyezd-group.is-selected .stany-uyezd__fill {')).toContain(
+      `fill-opacity: calc(0.1 * ${INV})`,
+    );
+    expect(block('.stany-uyezd-group.is-selected .stany-uyezd__line {')).toContain(
+      `stroke-width: calc(3.4px * ${INV})`,
+    );
+    expect(block('.stany-uyezd-group:focus-visible .stany-uyezd__fill {')).toContain(
+      `fill-opacity: calc(0.12 * ${INV})`,
+    );
+    expect(block('.stany-uyezd-group:focus-visible .stany-uyezd__line {')).toContain(
+      `stroke-width: calc(4px * ${INV})`,
+    );
+  });
 });
