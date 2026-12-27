@@ -1866,7 +1866,8 @@ export function StanySection() {
                   onClick={toggleMarks}
                 >
                   <span className="stany-marks-toggle__swatch" aria-hidden="true" />
-                  Метка 1624–26: {marks.map((mark) => mark.title).join(', ')}
+                  {marks.length === 1 ? 'Метка' : 'Метки'} 1624–26:{' '}
+                  {marks.map((mark) => mark.title).join(', ')}
                 </button>
               )}
 
@@ -2192,6 +2193,12 @@ export function StanySection() {
                 {revision.id === 'r1624' && (
                   <p>
                     Метка Рындина — привязка к современному селу по OSM, предположительная; не
+                    архивная межа, контур и площадь не определяются.
+                  </p>
+                )}
+                {revision.id === 'r1624' && (
+                  <p>
+                    Метка Порецкого — привязка к современному селу по OSM, предположительная; не
                     архивная межа, контур и площадь не определяются.
                   </p>
                 )}

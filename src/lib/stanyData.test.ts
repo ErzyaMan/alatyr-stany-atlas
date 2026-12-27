@@ -666,8 +666,9 @@ describe('stany.json contract', () => {
     }
   });
 
-  it('contains the 1624-26 Ryndino mark without invented geometry or area', () => {
-    expect(DATA.marks).toHaveLength(1);
+  it('contains the 1624-26 marks without invented geometry or area', () => {
+    expect(DATA.marks).toHaveLength(2);
+    expect(DATA.marks.map((m) => m.id)).toEqual(['mark-ryndino-1624', 'mark-poretskoye-1624']);
     const mark = DATA.marks[0];
     expect(mark).toMatchObject({
       id: 'mark-ryndino-1624',
@@ -703,20 +704,63 @@ describe('stany.json contract', () => {
       'Привязка к современному селу по OSM — предположительная; ' +
         'не архивная межа, контур и площадь не определяются.',
     );
-    expect('stan' in mark).toBe(false);
-    expect('geometry' in mark).toBe(false);
-    expect('anchors' in mark).toBe(false);
-    expect('polygons' in mark).toBe(false);
-    expect('areaKm2' in mark).toBe(false);
+    for (const m of DATA.marks) {
+      expect('stan' in m).toBe(false);
+      expect('geometry' in m).toBe(false);
+      expect('anchors' in m).toBe(false);
+      expect('polygons' in m).toBe(false);
+      expect('areaKm2' in m).toBe(false);
+      expect(m.disclaimer).toBe(
+        'Привязка к современному селу по OSM — предположительная; ' +
+          'не архивная межа, контур и площадь не определяются.',
+      );
+      const pt = projectToCanvas(m.lon, m.lat, DATA.backdrop);
+      expect(pt.x).toBeGreaterThanOrEqual(0);
+      expect(pt.x).toBeLessThanOrEqual(DATA.backdrop.width);
+      expect(pt.y).toBeGreaterThanOrEqual(0);
+      expect(pt.y).toBeLessThanOrEqual(DATA.backdrop.height);
+    }
     expect(allVillages().some(({ village }) => village.name.includes('Рындин'))).toBe(false);
     const p = projectToCanvas(mark.lon, mark.lat, DATA.backdrop);
     expect(p.x).toBeGreaterThanOrEqual(0);
     expect(p.x).toBeLessThanOrEqual(DATA.backdrop.width);
     expect(p.y).toBeGreaterThanOrEqual(0);
     expect(p.y).toBeLessThanOrEqual(DATA.backdrop.height);
+    const poretskoye = DATA.marks[1];
+    expect(poretskoye).toMatchObject({
+      id: 'mark-poretskoye-1624',
+      revision: 'r1624',
+      kind: 'village',
+      color: '#1f7a5a',
+      title: 'Порецкое',
+      modern: 'Порецкое (Порецкий район)',
+      status: 'probable',
+      lat: 55.1989,
+      lon: 46.3262,
+      book: 'Книга 3. Вотчины бортным ухожьем',
+      bookStan: 'Низсурский стан',
+      entries: ['№ 168'],
+      pages: 'с. 324–325',
+    });
+    expect(poretskoye.quote).toContain(
+      'От Рындины по Ольховке до села Порецкова по правой стороне',
+    );
+    expect(poretskoye.quote).toContain('от Порецкова до Кши реки правая ж сторона до устья');
+    expect(poretskoye.bortnye).toContain('Своих бортных ухожьев у Порецкого в книге 3 нет');
+    expect(poretskoye.bortnye).toContain('№ 168');
+    expect(poretskoye.note).toContain('заглавной статьи');
+    expect(poretskoye.note).toContain('Книга 3');
+    expect(poretskoye.note).toContain('Книга 1');
+    expect(poretskoye.note).toContain('д. Порецкой');
+    expect(poretskoye.note).toContain('предположительная');
+    expect(poretskoye.source).toContain('2017');
+    expect(poretskoye.source).toContain('147579551');
+    expect(
+      allVillages().some(({ year, village }) => year === 1624 && village.name.includes('Порецк')),
+    ).toBe(false);
     for (const revision of DATA.revisions) {
       expect(marksForRevision(DATA.marks, revision.id)).toHaveLength(
-        revision.id === 'r1624' ? 1 : 0,
+        revision.id === 'r1624' ? 2 : 0,
       );
     }
   });
@@ -747,6 +791,24 @@ describe('stany.json contract', () => {
     expect(mark.quotes[2].quote).toContain('рындинские мурзы Енай Торханов');
     expect(mark.quotes[3].quote).toContain('до деревни Рындины');
     expect(mark.quotes[4].quote).toContain('до Рындины деревни');
+  });
+
+  it('quotes the Poretskoye mark as a border landmark and neighbours in book 1', () => {
+    const mark = DATA.marks[1];
+    expect(mark.quotes.map((q) => q.entry)).toEqual(['№ 168', '№ 2']);
+    expect(mark.quotes.map((q) => q.pages)).toEqual(['с. 324–325', 'с. 21–22']);
+    for (const q of mark.quotes) {
+      expect(q.label.trim()).not.toBe('');
+      expect(q.quote.trim()).not.toBe('');
+      expect(q.note.trim()).not.toBe('');
+    }
+    expect(mark.quotes[0].quote).toContain('до села Порецкова');
+    expect(mark.quotes[0].quote).toContain('от Порецкова до Кши реки');
+    expect(mark.quotes[0].note).toContain('заглавной статьи');
+    expect(mark.quotes[1].quote).toContain('от Тихона Порецкого');
+    expect(mark.quotes[1].quote).toContain('на меже с Федором Порецким');
+    expect(mark.quotes[1].quote).toContain('Федора Порецкова земля');
+    expect(mark.quotes[1].note).toContain('Тихон и Фёдор Порецкие');
   });
 
   it('attaches common bortnye uhozhya quotes only to the two borders', () => {
