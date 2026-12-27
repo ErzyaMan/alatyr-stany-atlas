@@ -380,24 +380,31 @@ describe('stany.json contract', () => {
     expect(syr.map((r) => r.year)).toEqual([1624, 1671, 1719, 1745, 1762]);
   });
 
-  it('contains all 29 mezhii of the Verkhopyanskaya group in the 1624-26 layer', () => {
-    expect(DATA.boundaries).toHaveLength(29);
-    expect(new Set(DATA.boundaries.map((b) => b.id)).size).toBe(29);
-    expect(new Set(DATA.boundaries.map((b) => b.group))).toEqual(new Set(['verkhopyanskaya']));
-    expect(new Set(DATA.boundaries.map((b) => b.color))).toEqual(new Set(['#8a2f6b']));
-    expect(DATA.boundaries.filter((b) => b.geometry === 'dashed')).toHaveLength(21);
-    expect(DATA.boundaries.filter((b) => b.geometry === 'none')).toHaveLength(8);
+  it('contains all 44 mezhii of the Verkhopyanskaya and Verkholatyrskaya groups in the 1624-26 layer', () => {
+    expect(DATA.boundaries).toHaveLength(44);
+    expect(new Set(DATA.boundaries.map((b) => b.id)).size).toBe(44);
+    expect(new Set(DATA.boundaries.map((b) => b.group))).toEqual(
+      new Set(['verkhopyanskaya', 'verkhoolatyrskaya']),
+    );
+    expect(new Set(DATA.boundaries.map((b) => b.color))).toEqual(new Set(['#8a2f6b', '#1f7a8a']));
+    expect(DATA.boundaries.filter((b) => b.geometry === 'dashed')).toHaveLength(32);
+    expect(DATA.boundaries.filter((b) => b.geometry === 'none')).toHaveLength(12);
     expect(DATA.boundaries.filter((b) => b.geometry === 'solid')).toHaveLength(0);
 
     const niz = rev(1624).stany.find((s) => s.id === 'nizsursky')!;
     const layerNames = new Set(niz.villages.map((v) => v.name));
     expect(layerNames.size).toBe(34);
+    const verkh = rev(1624).stany.find((s) => s.id === 'verkhalatyrsky')!;
+    const verkhLayerNames = new Set(verkh.villages.map((v) => v.name));
+    expect(verkhLayerNames.size).toBe(17);
+    const verkhNames = new Set([...verkhLayerNames, 'Починок Порамзин', 'Кендя']);
     const statuses = new Set<string>();
     for (const b of DATA.boundaries) {
+      const group1 = b.group === 'verkhopyanskaya';
       expect(b.revision).toBe('r1624');
-      expect(b.stan).toBe('nizsursky');
-      expect(b.group).toBe('verkhopyanskaya');
-      expect(b.color).toBe('#8a2f6b');
+      expect(b.stan).toBe(group1 ? 'nizsursky' : 'verkhalatyrsky');
+      expect(b.group).toBe(group1 ? 'verkhopyanskaya' : 'verkhoolatyrskaya');
+      expect(b.color).toBe(group1 ? '#8a2f6b' : '#1f7a8a');
       expect(b.title.trim()).not.toBe('');
       expect(b.pages).toMatch(/^с\. \d+(–\d+)?$/);
       expect(b.quote.trim()).not.toBe('');
@@ -405,8 +412,9 @@ describe('stany.json contract', () => {
       expect(['средняя', 'низкая']).toContain(b.confidence);
       expect(b.entries.length).toBeGreaterThan(0);
       expect(b.villageNames.length).toBeGreaterThan(0);
+      const names = group1 ? layerNames : verkhNames;
       for (const name of b.villageNames) {
-        expect(layerNames.has(name)).toBe(true);
+        expect(names.has(name)).toBe(true);
       }
       expect(['solid', 'dashed', 'none']).toContain(b.geometry);
       expect(b.hydronyms.length).toBeGreaterThan(0);
@@ -454,12 +462,16 @@ describe('stany.json contract', () => {
     const expectedEntries = [
       ...Array.from({ length: 33 }, (_, i) => `№ ${i + 1}`),
       '№ 32*',
+      ...Array.from({ length: 16 }, (_, i) => `№ ${i + 34}`),
+      '№ 33*',
+      '№ 49а',
+      '№ 49а*',
     ].sort();
-    expect(allEntries).toHaveLength(34);
+    expect(allEntries).toHaveLength(53);
     expect([...allEntries].sort()).toEqual(expectedEntries);
     const allVillageNames = DATA.boundaries.flatMap((b) => b.villageNames);
-    expect(allVillageNames).toHaveLength(34);
-    expect([...allVillageNames].sort()).toEqual([...layerNames].sort());
+    expect(allVillageNames).toHaveLength(53);
+    expect([...allVillageNames].sort()).toEqual([...layerNames, ...verkhNames].sort());
 
     const byId = new Map(DATA.boundaries.map((b) => [b.id, b]));
     for (const [id, entries] of [
@@ -468,6 +480,11 @@ describe('stany.json contract', () => {
       ['orzhadeeva-polyana', ['№ 18', '№ 19']],
       ['zaozerskaya-novat', ['№ 28', '№ 29']],
       ['tarasova', ['№ 32*', '№ 32']],
+      ['poradeeva-dubenka', ['№ 38', '№ 39']],
+      ['lobaski-ineleya-boltaeva', ['№ 40', '№ 41', '№ 42']],
+      ['poldaseva-papuleva', ['№ 44', '№ 45']],
+      ['poramzin', ['№ 49а']],
+      ['kendya', ['№ 49а*']],
     ] as const) {
       expect(byId.get(id)?.entries).toEqual([...entries]);
     }
@@ -506,9 +523,259 @@ describe('stany.json contract', () => {
       status: 'опознан',
     });
 
+    // Верхолатырская мордва (№ 33*–49, 49а, 49а*): 15 записей, 11 dashed / 4 none.
+    const g2 = DATA.boundaries.slice(29);
+    expect(g2.map((b) => b.id)).toEqual([
+      'pichevel', 'lunga', 'novaya-baeva', 'tarkhanova', 'elaeva', 'poradeeva-dubenka',
+      'lobaski-ineleya-boltaeva', 'tazhneya', 'poldaseva-papuleva', 'kochkurova',
+      'baeva', 'ichaly', 'kolaseva', 'poramzin', 'kendya',
+    ]);
+    expect(g2.filter((b) => b.geometry === 'dashed')).toHaveLength(11);
+    expect(g2.filter((b) => b.geometry === 'none')).toHaveLength(4);
+    const allowedSources = new Set([
+      'OSM (современная карта)',
+      'OSM, сопоставление предварительное',
+      'издание 2017 г.; в OSM не найдено',
+    ]);
+    const g2Statuses = new Set<string>();
+    for (const b of g2) {
+      for (const h of b.hydronyms) {
+        expect(h.source).not.toContain('ПГМ');
+        expect(allowedSources.has(h.source)).toBe(true);
+        g2Statuses.add(h.status);
+      }
+    }
+    expect(g2Statuses).toEqual(new Set(['опознан', 'предположительно', 'не опознан']));
+
+    // № 33* Пичевель — собственной межи нет, контур не строится.
+    const pic = byId.get('pichevel')!;
+    expect(pic.pages).toBe('с. 149');
+    expect(pic.title).toBe('Пичевель');
+    expect(pic.villageNames).toEqual(['Пичевель']);
+    expect(pic.geometry).toBe('none');
+    expect(pic.confidence).toBe('низкая');
+    expect(pic.quote).toBe('Деревня Пичевель, на реке на Пичевеле, Лунгинсково беляка, а в ней мордва');
+    expect(hydronym('pichevel', 'Пичевель').status).toBe('не опознан');
+    expect(pic.note).toContain('Собственной «А межи» в статье № 33* нет');
+    expect(pic.note).toContain('Гераклитов (№ 116) не приурочивает');
+    expect(pic.note.endsWith('Контур не строится.')).toBe(true);
+
+    // № 34 Лунга — Алатырь опознан, остальные гидронимы нет.
+    const lun = byId.get('lunga')!;
+    expect(lun.pages).toBe('с. 149–150');
+    expect(lun.geometry).toBe('dashed');
+    expect(lun.confidence).toBe('средняя');
+    expect(lun.anchors.map((a) => a.name).sort()).toEqual(['Алатырь', 'Лунга']);
+    expect(hydronym('lunga', 'Алатырь (Алаторь)')).toMatchObject({
+      modern: 'Алатырь',
+      status: 'опознан',
+      source: 'OSM (современная карта)',
+    });
+    for (const name of ['Лунга', 'Невлея', 'Пузам (Пумзав)', 'Пой помра']) {
+      expect(hydronym('lunga', name).status).toBe('не опознан');
+    }
+
+    // № 35 Новая Баева — привязка к Старой Баевой предположительная, Вяжня → Вежня.
+    const nb = byId.get('novaya-baeva')!;
+    expect(nb.pages).toBe('с. 150–151');
+    expect(nb.title).toBe('Новая Баева');
+    expect(nb.geometry).toBe('dashed');
+    expect(nb.confidence).toBe('низкая');
+    expect(nb.anchors.find((a) => a.name === 'Новая Баева')?.modern).toBe(
+      'Старое Баево (предположительно)',
+    );
+    expect(hydronym('novaya-baeva', 'Вяжня')).toMatchObject({
+      modern: 'Вежня',
+      status: 'предположительно',
+      source: 'OSM, сопоставление предварительное',
+    });
+    for (const name of ['Скалона', 'Куря Кергка', 'Скало Отменская вершина']) {
+      expect(hydronym('novaya-baeva', name).status).toBe('не опознан');
+    }
+
+    // № 36 Тарханова — Вежня (Вежнуя) опознана, точной привязки деревни нет.
+    const tar = byId.get('tarkhanova')!;
+    expect(tar.pages).toBe('с. 151–152');
+    expect(tar.geometry).toBe('dashed');
+    expect(tar.confidence).toBe('низкая');
+    expect(tar.anchors.map((a) => a.name).sort()).toEqual(['Вежня (Вежнуя)', 'Нуя', 'Тарханова']);
+    expect(hydronym('tarkhanova', 'Вежня (Вежнуя)')).toMatchObject({
+      modern: 'Вежня',
+      status: 'опознан',
+    });
+    for (const name of ['Устьня', 'Розгомолатка', 'Инелея']) {
+      expect(hydronym('tarkhanova', name).status).toBe('не опознан');
+    }
+    expect(tar.note).toContain('Гераклитов № 144–146');
+
+    // № 37 Елаева — ошибочные вставки из сносок; Вежня опознана.
+    const ela = byId.get('elaeva')!;
+    expect(ela.pages).toBe('с. 152–153');
+    expect(ela.geometry).toBe('dashed');
+    expect(ela.confidence).toBe('низкая');
+    expect(ela.anchors.map((a) => a.name).sort()).toEqual(['Вежня', 'Елаева']);
+    expect(hydronym('elaeva', 'Вежня').status).toBe('опознан');
+    for (const name of ['Ломзелея', 'Розголомалатка']) {
+      expect(hydronym('elaeva', name).status).toBe('не опознан');
+    }
+    expect(ela.note).toContain('ошибочные вставки из сносок');
+    expect(ela.note).toContain('А межа деревни Елаевой');
+    expect(ela.note.endsWith('Контур условный (пунктир), не архивная межа.')).toBe(true);
+
+    // № 38+39 Порадеева и Дубенка — общая межа под № 39.
+    const pd = byId.get('poradeeva-dubenka')!;
+    expect(pd.pages).toBe('с. 153–154');
+    expect(pd.title).toBe('Порадеева и Дубенка');
+    expect(pd.villageNames).toEqual(['Порадеева', 'Дубенка']);
+    expect(pd.quote).toContain('А межа деревни Порадеевой мордве земле');
+    expect(pd.note).toContain('напечатана под № 39');
+    expect(hydronym('poradeeva-dubenka', 'Нуя').status).toBe('опознан');
+    for (const name of ['Корнаслея', 'Томаева (Тумаевка)']) {
+      expect(hydronym('poradeeva-dubenka', name).status).toBe('не опознан');
+    }
+
+    // № 40+41+42 Лобаски, Инелея и Болтаева — общая межа из блока № 43.
+    const lib = byId.get('lobaski-ineleya-boltaeva')!;
+    expect(lib.pages).toBe('с. 154–155');
+    expect(lib.title).toBe('Лобаски, Инелея и Болтаева');
+    expect(lib.villageNames).toEqual(['Лобаски', 'Инелея', 'Болтаева, Куря тож']);
+    expect(lib.quote).toContain('А межа лобаскинской и инелеевской мордвы земля');
+    expect(lib.note).toContain('в блоке № 43');
+    expect(lib.note).toContain('относится к № 40–42');
+    expect(hydronym('lobaski-ineleya-boltaeva', 'Нуя').status).toBe('опознан');
+    expect(hydronym('lobaski-ineleya-boltaeva', 'Куря').status).toBe('опознан');
+    for (const name of ['Уртолея', 'Корнослея (Корнослея крутая)']) {
+      expect(hydronym('lobaski-ineleya-boltaeva', name).status).toBe('не опознан');
+    }
+
+    // № 43 Тажнея — без собственной межи (текст в блоке относится к № 40–42).
+    const taz = byId.get('tazhneya')!;
+    expect(taz.pages).toBe('с. 155–156');
+    expect(taz.title).toBe('Тажнея');
+    expect(taz.villageNames).toEqual(['Тажнея']);
+    expect(taz.geometry).toBe('none');
+    expect(taz.confidence).toBe('низкая');
+    expect(taz.quote).toBe('Деревня Тажнея на речке на Малом Мушталее, а в ней мордва');
+    expect(hydronym('tazhneya', 'Малый Мушталей').status).toBe('не опознан');
+    expect(taz.note).toContain('относится к № 40–42');
+    expect(taz.note.endsWith('Контур не строится.')).toBe(true);
+
+    // № 44+45 Полдасева и Папулева — общая межа под № 45, Алатырь опознан.
+    const pp = byId.get('poldaseva-papuleva')!;
+    expect(pp.pages).toBe('с. 156–157');
+    expect(pp.title).toBe('Полдасева и Папулева');
+    expect(pp.villageNames).toEqual(['Полдасева', 'Папулева']);
+    expect(pp.quote).toContain('А межа деревни Полдасевы да деревни Папулевой мордвы');
+    expect(pp.note).toContain('напечатана под № 45');
+    expect(pp.anchors.map((a) => a.name).sort()).toEqual(['Алатырь', 'Папулева', 'Полдасева']);
+    expect(hydronym('poldaseva-papuleva', 'Алатырь (Олаторь)')).toMatchObject({
+      modern: 'Алатырь',
+      status: 'опознан',
+    });
+    for (const name of ['Печенедизя', 'Свечаевская']) {
+      expect(hydronym('poldaseva-papuleva', name).status).toBe('не опознан');
+    }
+
+    // № 46 Кочкурова — межа есть, но все урочища не опознаны, контур не строится.
+    const koch = byId.get('kochkurova')!;
+    expect(koch.pages).toBe('с. 157–158');
+    expect(koch.title).toBe('Кочкурова');
+    expect(koch.villageNames).toEqual(['Кочкурова']);
+    expect(koch.geometry).toBe('none');
+    expect(koch.confidence).toBe('низкая');
+    expect(koch.quote).toContain('А межа деревни Кочкуровой мордвы земля');
+    expect(hydronym('kochkurova', 'Алатырь (Алаторь)').status).toBe('опознан');
+    for (const name of ['Келдя', 'Охтар Потьма']) {
+      expect(hydronym('kochkurova', name).status).toBe('не опознан');
+    }
+    expect(koch.note).toContain('все названные в ней урочища не опознаны');
+    expect(koch.note).toContain('Гераклитов (№ 77) не приурочивает');
+    expect(koch.note.endsWith('Контур не строится.')).toBe(true);
+
+    // № 47 Баева — Инзора предположительно Инсар, контур условный.
+    const bae = byId.get('baeva')!;
+    expect(bae.pages).toBe('с. 158–159');
+    expect(bae.title).toBe('Баева');
+    expect(bae.villageNames).toEqual(['Баева']);
+    expect(bae.geometry).toBe('dashed');
+    expect(bae.confidence).toBe('средняя');
+    expect(bae.anchors.map((a) => a.name).sort()).toEqual(['Баева', 'Инзора']);
+    expect(hydronym('baeva', 'Инзора (Инзера)')).toMatchObject({
+      modern: 'Инсар',
+      status: 'предположительно',
+    });
+    expect(hydronym('baeva', 'Мертенгалевский ржавец').status).toBe('не опознан');
+
+    // № 48 Ичалы — Мокрая Кемня предположительно Кемлятка, Алатырь опознан.
+    const ich = byId.get('ichaly')!;
+    expect(ich.pages).toBe('с. 159');
+    expect(ich.title).toBe('Ичалы');
+    expect(ich.villageNames).toEqual(['Ичалы']);
+    expect(ich.geometry).toBe('dashed');
+    expect(ich.confidence).toBe('средняя');
+    expect(ich.anchors.map((a) => a.name).sort()).toEqual(['Алатырь', 'Ичалы', 'Кемня']);
+    expect(hydronym('ichaly', 'Мокрая Кемня')).toMatchObject({
+      modern: 'Кемлятка',
+      status: 'предположительно',
+    });
+    expect(hydronym('ichaly', 'Алатырь (Алаторь)').status).toBe('опознан');
+    for (const name of ['Кислое озеро', 'Кемня Сухая']) {
+      expect(hydronym('ichaly', name).status).toBe('не опознан');
+    }
+
+    // № 49 Коласева — собственной межи нет, контур не строится.
+    const kol = byId.get('kolaseva')!;
+    expect(kol.pages).toBe('с. 159');
+    expect(kol.title).toBe('Коласева');
+    expect(kol.villageNames).toEqual(['Коласева, Тетингеева тож']);
+    expect(kol.geometry).toBe('none');
+    expect(kol.confidence).toBe('низкая');
+    expect(kol.quote).toBe('Деревня Коласева, Тетингеева тож, на реке на Алаторе, а в ней мордва');
+    expect(hydronym('kolaseva', 'Алатырь (Олаторь)').status).toBe('опознан');
+    expect(kol.note).toContain('Собственной «А межи» в статье № 49 нет');
+    expect(kol.note).toContain('Починок Порамзин на Стумлее');
+    expect(kol.note.endsWith('Контур не строится.')).toBe(true);
+
+    // № 49а Починок Порамзин — отдельная запись; цитата по меже починка.
+    const por = byId.get('poramzin')!;
+    expect(por.pages).toBe('с. 159–161');
+    expect(por.title).toBe('Починок Порамзин');
+    expect(por.villageNames).toEqual(['Починок Порамзин']);
+    expect(por.geometry).toBe('dashed');
+    expect(por.confidence).toBe('средняя');
+    expect(por.quote).toContain('А межа Порамзина починка с порадеевскою да з дубенскою мордвою');
+    expect(por.quote).toContain('Нико нова грань');
+    expect(por.quote).toContain('[…]');
+    expect(por.quote).toContain('(Л. 74 об.)');
+    expect(por.anchors.map((a) => a.name).sort()).toEqual(['Дубенка', 'Нуя', 'Порадеева', 'Починок Порамзин']);
+    expect(hydronym('poramzin', 'Нуя').status).toBe('опознан');
+    for (const name of ['Стумлея', 'Тумаевка (Тумоевка)']) {
+      expect(hydronym('poramzin', name).status).toBe('не опознан');
+    }
+    expect(por.note).toContain('два разных блока «А межа»');
+    expect(por.note).toContain('посопному полю');
+    expect(por.note).toContain('PDFPAGE 162');
+
+    // № 49а* Кендя — отдельная запись; Алатырь опознан, Пеля и Глухое озеро нет.
+    const ken = byId.get('kendya')!;
+    expect(ken.pages).toBe('с. 161');
+    expect(ken.title).toBe('Кендя');
+    expect(ken.villageNames).toEqual(['Кендя']);
+    expect(ken.geometry).toBe('dashed');
+    expect(ken.confidence).toBe('средняя');
+    expect(ken.quote).toContain('А межа той пустоши от Богдана да от Силы Степановых');
+    expect(ken.anchors.map((a) => a.name).sort()).toEqual(['Алатырь', 'Кендя']);
+    expect(hydronym('kendya', 'Алатырь (Олаторь)').status).toBe('опознан');
+    for (const name of ['Пеля', 'Глухое озеро']) {
+      expect(hydronym('kendya', name).status).toBe('не опознан');
+    }
+    expect(ken.note).toContain('запустела');
+    expect(ken.note).toContain('121 г.');
+    expect(ken.note).toContain('Гераклитов (№ 57)');
+
     for (const revision of DATA.revisions) {
       expect(boundariesForRevision(DATA.boundaries, revision.id)).toHaveLength(
-        revision.id === 'r1624' ? 29 : 0,
+        revision.id === 'r1624' ? 44 : 0,
       );
     }
   });
@@ -814,7 +1081,7 @@ describe('stany.json contract', () => {
   it('attaches common bortnye uhozhya quotes only to the two borders', () => {
     const withCommon = DATA.boundaries.filter((b) => b.common !== undefined);
     expect(withCommon.map((b) => b.id)).toEqual(['nizhnyaya', 'syreseva-tulupova']);
-    expect(DATA.boundaries.filter((b) => b.common === undefined)).toHaveLength(27);
+    expect(DATA.boundaries.filter((b) => b.common === undefined)).toHaveLength(42);
     for (const boundary of withCommon) {
       const quotes = boundary.common!.quotes;
       expect(quotes.map((q) => q.entry)).toEqual(['№ 159', '№ 167', '№ 168']);

@@ -57,6 +57,11 @@ describe('StanyBoundaryCard', () => {
     expect(html).toContain('Реконструкция по словесному описанию, не архивная межа');
   });
 
+  it('shows the Verkholatyrskaya division title for its boundaries', () => {
+    const html = render({ ...DASHED, group: 'verkhoolatyrskaya', color: '#1f7a8a' });
+    expect(html).toContain('Верхолатырская мордва (№ 33*–49, 49а, 49а*)');
+  });
+
   it('keeps the card for records without a contour and explains why it is not drawn', () => {
     const html = render(NO_CONTOUR);
     expect(html).toContain('data-geometry="none"');

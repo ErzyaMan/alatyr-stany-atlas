@@ -14,6 +14,7 @@ import type {
 } from '../types';
 import {
   STANY_BORTNYE_GROUP_TITLES,
+  STANY_MEZHII_GROUP_TITLES,
   STANY_SHARED_GROUP_TITLES,
   STANY_SHARED_TERMS,
   STANY_STATUS_LABELS,
@@ -27,6 +28,7 @@ import {
   isPlaced,
   markerUnit,
   marksForRevision,
+  mezhiiGroupTitle,
   normalizeZoom,
   pickDefaultRevision,
   pickDefaultStan,
@@ -705,18 +707,28 @@ describe('settlement helpers', () => {
       ...base,
       id: 'd',
       title: 'Г',
-      group: 'verkhoolatyrskaya',
+      group: 'test-other',
       color: '#123456',
       geometry: 'solid',
     };
 
     const groups = helperModule.groupBoundaries([base, none, second, other]);
-    expect(groups.map((g) => g.id)).toEqual(['verkhopyanskaya', 'verkhoolatyrskaya']);
+    expect(groups.map((g) => g.id)).toEqual(['verkhopyanskaya', 'test-other']);
     expect(groups[0].title).toBe('Верхопьянская мордва (№ 1–33, 32*)');
     expect(groups[0].color).toBe('#8a2f6b');
     expect(groups[0].boundaries.map((b) => b.id)).toEqual(['a', 'c', 'b']);
-    expect(groups[1].title).toBe('verkhoolatyrskaya');
+    expect(groups[1].title).toBe('test-other');
     expect(groups[1].color).toBe('#123456');
+
+    expect(STANY_MEZHII_GROUP_TITLES.verkhopyanskaya).toBe('Верхопьянская мордва (№ 1–33, 32*)');
+    expect(STANY_MEZHII_GROUP_TITLES.verkhoolatyrskaya).toBe(
+      'Верхолатырская мордва (№ 33*–49, 49а, 49а*)',
+    );
+    expect(mezhiiGroupTitle('verkhopyanskaya')).toBe('Верхопьянская мордва (№ 1–33, 32*)');
+    expect(mezhiiGroupTitle('verkhoolatyrskaya')).toBe(
+      'Верхолатырская мордва (№ 33*–49, 49а, 49а*)',
+    );
+    expect(mezhiiGroupTitle('unknown')).toBe('unknown');
 
     expect(helperModule.hasBoundaryGeometry(base)).toBe(true);
     expect(helperModule.hasBoundaryGeometry(other)).toBe(true);

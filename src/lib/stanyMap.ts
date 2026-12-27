@@ -112,6 +112,7 @@ export function boundariesForRevision(
 /** Titles of the Mordvin divisions whose mezhii are reconstructed on the map. */
 export const STANY_MEZHII_GROUP_TITLES: Readonly<Record<string, string>> = {
   verkhopyanskaya: 'Верхопьянская мордва (№ 1–33, 32*)',
+  verkhoolatyrskaya: 'Верхолатырская мордва (№ 33*–49, 49а, 49а*)',
 };
 
 export function mezhiiGroupTitle(group: string): string {
