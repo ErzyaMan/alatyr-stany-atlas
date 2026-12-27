@@ -8,6 +8,7 @@ import type {
   StanyMark,
   StanyRevision,
   StanySettlement,
+  StanyShared,
   StanyStatus,
   StanyUyezd,
   StanyVillage,
@@ -198,6 +199,36 @@ export function marksForRevision(
     return [];
   }
   return marks.filter((mark) => mark.revision === revisionId);
+}
+
+/** Explanation of the source terms for co-owners of a bortnye uhozhye and neighbours along a border. */
+export const STANY_SHARED_TERMS =
+  'Судеревщики — совладельцы одного бортного ухожья: доли, оброк, знамёна. ' +
+  'Сумещики — соседи по меже.';
+
+/** Titles of the groups of shared bortnye uhozhya records. */
+export const STANY_SHARED_GROUP_TITLES: Readonly<Record<string, string>> = {
+  'syresi-napolnoye': 'Общие ухожья Сыресей и Напольного (Нижней)',
+};
+
+export function sharedGroupTitle(group: string): string {
+  return STANY_SHARED_GROUP_TITLES[group] ?? group;
+}
+
+/** Shared bortnye uhozhya records of one revision; missing layers are treated as empty. */
+export function sharedForRevision(
+  shared: ReadonlyArray<StanyShared> | null | undefined,
+  revisionId: string,
+): StanyShared[] {
+  if (shared === null || shared === undefined) {
+    return [];
+  }
+  return shared.filter((record) => record.revision === revisionId);
+}
+
+/** True when the shared uhozhya record has a closed ring drawn as a verbal scheme. */
+export function hasSharedGeometry(record: StanyShared): boolean {
+  return record.ring.length >= 3;
 }
 
 /** Whole square kilometres with a non-breaking space between thousands: 15100.3 -> «15 100». */

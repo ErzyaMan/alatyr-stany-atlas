@@ -24,6 +24,7 @@ const MARK: StanyMark = {
   disclaimer:
     'Привязка к современному селу по OSM — предположительная; ' +
     'не архивная межа, контур и площадь не определяются.',
+  quotes: [],
 };
 
 function render(mark: StanyMark): string {
@@ -63,5 +64,48 @@ describe('StanyMarkCard', () => {
     expect(html).toMatch(/<blockquote[^>]*stany-mark__quote/);
     expect(html).toContain('«Деревня Рындино, что было в поместье…»');
     expect(html).toContain('aria-label="Закрыть карточку метки"');
+  });
+
+  it('omits the sudelevshchiki section when the mark has no source quotes', () => {
+    const html = render(MARK);
+    expect(html).not.toContain('Судеревщики и межи');
+    expect(html).not.toContain('stany-shared-quotes');
+    expect(html).not.toContain('stany-shared__terms');
+  });
+
+  it('shows the sudelevshchiki terms and source quotes with labels, texts and notes', () => {
+    const html = render({
+      ...MARK,
+      quotes: [
+        {
+          entry: '№ 160',
+          pages: 'с. 317–318',
+          label: 'Рындинские мурзы в судеревщиках Бошацкой ухожей',
+          quote: 'А судеревщики в той вотчине… рындинские Енай мурза Тарханов з братьею…',
+          note: 'Рындинские мурзы — судеревщики чужой вотчины.',
+        },
+        {
+          entry: '№ 167',
+          pages: 'с. 324',
+          label: 'Рындино — ориентир межи',
+          quote: '…а от Евлея до деревни Рындины…',
+          note: 'Рындино названо только как ориентир межи.',
+        },
+      ],
+    });
+    expect(html).toContain('Судеревщики и межи');
+    expect(html).toContain(
+      'Судеревщики — совладельцы одного бортного ухожья: доли, оброк, знамёна. ' +
+        'Сумещики — соседи по меже.',
+    );
+    expect(html).toContain('stany-shared-quotes');
+    expect(html).toContain('stany-shared-quote');
+    expect(html).toContain('№ 160 · с. 317–318');
+    expect(html).toContain('Рындинские мурзы в судеревщиках Бошацкой ухожей');
+    expect(html).toContain('«А судеревщики в той вотчине… рындинские Енай мурза Тарханов з братьею…»');
+    expect(html).toContain('Рындинские мурзы — судеревщики чужой вотчины.');
+    expect(html).toContain('№ 167 · с. 324');
+    expect(html).toContain('Рындино — ориентир межи');
+    expect(html).toContain('«…а от Евлея до деревни Рындины…»');
   });
 });

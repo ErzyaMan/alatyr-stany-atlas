@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { StanyBoundary } from '../types';
-import { mezhiiGeometryLabel, mezhiiGroupTitle } from '../lib/stanyMap';
+import { STANY_SHARED_TERMS, mezhiiGeometryLabel, mezhiiGroupTitle } from '../lib/stanyMap';
+import { StanyQuoteList } from './StanyQuoteList';
 
 export interface StanyBoundaryCardProps {
   boundary: StanyBoundary;
@@ -71,6 +72,13 @@ export function StanyBoundaryCard({ boundary, onClose }: StanyBoundaryCardProps)
         <p className="stany-boundary__no-anchors">
           Опорных пунктов нет — контур на карте не строится.
         </p>
+      )}
+      {boundary.common !== undefined && boundary.common.quotes.length > 0 && (
+        <>
+          <h4 className="stany-boundary__subhead">Общие бортные ухожья</h4>
+          <p className="stany-shared__terms">{STANY_SHARED_TERMS}</p>
+          <StanyQuoteList quotes={boundary.common.quotes} />
+        </>
       )}
       <p className="stany-boundary__note">{boundary.note}</p>
       <p className="stany-boundary__disclaimer">

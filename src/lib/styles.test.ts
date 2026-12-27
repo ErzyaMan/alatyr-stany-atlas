@@ -88,6 +88,34 @@ describe('zoom-compensated SVG strokes', () => {
     expect(block('.stany-boundary__hit {')).toContain(`stroke-width: calc(24px * ${INV})`);
   });
 
+  it('styles the shared uhozhya toggle, list, chip, hatch, dashed contour and cards', () => {
+    expect(block('.stany-shared-toggle {')).toContain('border-radius: 999px;');
+    expect(block('.stany-shared-toggle.is-on {')).toContain('#6a4fc8');
+    expect(block('.stany-shared-list {')).toContain('border: 1px solid var(--border);');
+    expect(block('.stany-shared-chip {')).toContain('width: 100%;');
+    expect(block('.stany-shared-card {')).toContain('--stany-shared-color: #6a4fc8;');
+    const fill = block('.stany-shared__fill {');
+    expect(fill).toContain('fill: rgba(106, 79, 200, 0.1);');
+    expect(fill).toContain('fill: url(#stany-shared-hatch);');
+    const line = block('.stany-shared__line {');
+    expect(line).toContain('stroke: var(--stany-shared-color, #6a4fc8);');
+    expect(line).toContain(`stroke-width: calc(2px * ${INV})`);
+    expect(line).toContain(`stroke-dasharray: calc(7px * ${INV}) calc(4px * ${INV})`);
+    expect(line).not.toMatch(/stroke-width:\s*\d/);
+    expect(line).not.toMatch(/stroke-dasharray:\s*\d/);
+    expect(block('.stany-shared__hit {')).toContain(`stroke-width: calc(24px * ${INV})`);
+    expect(block('.stany-shared__quote {')).toContain(
+      'border-left: 3px solid var(--stany-shared-color, #6a4fc8);',
+    );
+    expect(block('.stany-shared__disclaimer {')).toContain('#6a4fc8');
+    expect(block('.stany-shared-group.is-selected .stany-shared__line {')).toContain(
+      `stroke-width: calc(3px * ${INV})`,
+    );
+    expect(block('.stany-shared-group:focus-visible .stany-shared__line {')).toContain(
+      `stroke-width: calc(4px * ${INV})`,
+    );
+  });
+
   it('keeps the uyezd border, fill and hit area zoom-compensated', () => {
     const line = block('.stany-uyezd__line {');
     expect(line).toContain(`stroke-width: calc(2.6px * ${INV})`);

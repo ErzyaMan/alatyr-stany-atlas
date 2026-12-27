@@ -14,6 +14,7 @@ import type {
   StanyData,
   StanyMark,
   StanySettlement,
+  StanyShared,
   StanyUyezd,
   StanyVillage,
 } from '../types';
@@ -52,6 +53,7 @@ import {
   bortnyeGroupTitle,
   groupBoundaries,
   hasBoundaryGeometry,
+  hasSharedGeometry,
   isPlaced,
   markerUnit,
   marksForRevision,
@@ -66,6 +68,8 @@ import {
   projectToCanvas,
   settlementIndex,
   settlementsById,
+  sharedForRevision,
+  sharedGroupTitle,
   stanLabelPoint,
   uyezdsForRevision,
   villageAnnotation,
@@ -76,6 +80,7 @@ import { StanyBoundaryCard } from './StanyBoundaryCard';
 import { StanyBortnyCard } from './StanyBortnyCard';
 import { StanyMarkCard } from './StanyMarkCard';
 import { StanySettlementCard } from './StanySettlementCard';
+import { StanySharedCard } from './StanySharedCard';
 import { StanyUyezdCard } from './StanyUyezdCard';
 
 interface MapPointer {
@@ -159,6 +164,8 @@ export function StanySection() {
   const [selectedUyezdId, setSelectedUyezdId] = useState<string | null>(null);
   const [showBortnye, setShowBortnye] = useState(true);
   const [selectedBortnyId, setSelectedBortnyId] = useState<string | null>(null);
+  const [showShared, setShowShared] = useState(true);
+  const [selectedSharedId, setSelectedSharedId] = useState<string | null>(null);
   const [showMarks, setShowMarks] = useState(true);
   const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null);
   const [mapNode, setMapNode] = useState<HTMLDivElement | null>(null);
@@ -331,6 +338,18 @@ export function StanySection() {
     }
   }, [selectedBortnyId]);
 
+  // The shared uhozhya list sits above the panel as well, so scroll its card
+  // into view the same way as a boundary, bortnye or mark card.
+  useEffect(() => {
+    if (selectedSharedId === null) {
+      return;
+    }
+    const card = document.querySelector('.stany-shared-card');
+    if (card instanceof HTMLElement) {
+      card.scrollIntoView({ block: 'start' });
+    }
+  }, [selectedSharedId]);
+
   // The marks list also sits above the panel, so scroll the freshly opened mark
   // card into view the same way as a boundary or bortnye card.
   useEffect(() => {
@@ -424,6 +443,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     if (panelRef.current !== null) {
       panelRef.current.scrollTop = 0;
@@ -436,6 +456,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
@@ -447,6 +468,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     setSheetOpen(true);
     if (revision === null) {
@@ -474,6 +496,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     setSheetOpen(true);
     if (partId === null) {
@@ -495,6 +518,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     setSheetOpen(true);
     setYear(record.year);
@@ -511,6 +535,7 @@ export function StanySection() {
     setSelectedBoundaryId(boundary.id);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     setSheetOpen(true);
     if (panelRef.current !== null) {
@@ -519,6 +544,7 @@ export function StanySection() {
   };
 
   const toggleBoundaries = () => {
+    setSelectedSharedId(null);
     if (showBoundaries) {
       setSelectedBoundaryId(null);
     }
@@ -529,6 +555,7 @@ export function StanySection() {
     setSelection(null);
     setSelectedBoundaryId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     setSelectedUyezdId(uyezd.id);
     setSheetOpen(true);
@@ -538,6 +565,7 @@ export function StanySection() {
   };
 
   const toggleUyezd = () => {
+    setSelectedSharedId(null);
     if (showUyezd) {
       setSelectedUyezdId(null);
     }
@@ -548,6 +576,7 @@ export function StanySection() {
     setSelection(null);
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(null);
     setSelectedBortnyId(record.id);
     setSheetOpen(true);
@@ -557,10 +586,31 @@ export function StanySection() {
   };
 
   const toggleBortnye = () => {
+    setSelectedSharedId(null);
     if (showBortnye) {
       setSelectedBortnyId(null);
     }
     setShowBortnye((visible) => !visible);
+  };
+
+  const selectShared = (record: StanyShared) => {
+    setSelection(null);
+    setSelectedBoundaryId(null);
+    setSelectedUyezdId(null);
+    setSelectedBortnyId(null);
+    setSelectedMarkId(null);
+    setSelectedSharedId(record.id);
+    setSheetOpen(true);
+    if (panelRef.current !== null) {
+      panelRef.current.scrollTop = 0;
+    }
+  };
+
+  const toggleShared = () => {
+    if (showShared) {
+      setSelectedSharedId(null);
+    }
+    setShowShared((visible) => !visible);
   };
 
   const selectMark = (mark: StanyMark) => {
@@ -568,6 +618,7 @@ export function StanySection() {
     setSelectedBoundaryId(null);
     setSelectedUyezdId(null);
     setSelectedBortnyId(null);
+    setSelectedSharedId(null);
     setSelectedMarkId(mark.id);
     setSheetOpen(true);
     if (panelRef.current !== null) {
@@ -576,6 +627,7 @@ export function StanySection() {
   };
 
   const toggleMarks = () => {
+    setSelectedSharedId(null);
     if (showMarks) {
       setSelectedMarkId(null);
     }
@@ -833,7 +885,9 @@ export function StanySection() {
     const target = event.target;
     if (
       target instanceof Element &&
-      target.closest('.stany-dot-group, .stany-boundary-group, .stany-uyezd-group, .stany-mark-group') !== null
+      target.closest(
+        '.stany-dot-group, .stany-boundary-group, .stany-uyezd-group, .stany-shared-group, .stany-mark-group',
+      ) !== null
     ) {
       return;
     }
@@ -1056,6 +1110,11 @@ export function StanySection() {
   const visibleBortnye = revision.id === 'r1624' && showBortnye ? bortnye : [];
   const selectedBortny =
     visibleBortnye.find((record) => record.id === selectedBortnyId) ?? null;
+  const shared = sharedForRevision(data.shared, revision.id);
+  const visibleShared = revision.id === 'r1624' && showShared ? shared : [];
+  const drawnShared = visibleShared.filter(hasSharedGeometry);
+  const selectedShared =
+    visibleShared.find((record) => record.id === selectedSharedId) ?? null;
   const marks = marksForRevision(data.marks, revision.id);
   const visibleMarks = revision.id === 'r1624' && showMarks ? marks : [];
   const selectedMark = visibleMarks.find((mark) => mark.id === selectedMarkId) ?? null;
@@ -1312,6 +1371,62 @@ export function StanySection() {
                         })}
                       </g>
                     ))}
+
+                    {drawnShared.length > 0 && (
+                      <defs>
+                        <pattern
+                          id="stany-shared-hatch"
+                          width="7"
+                          height="7"
+                          patternUnits="userSpaceOnUse"
+                          patternTransform="rotate(45)"
+                        >
+                          <line
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="7"
+                            stroke={drawnShared[0].color}
+                            strokeWidth="1.4"
+                            strokeOpacity="0.34"
+                          />
+                        </pattern>
+                      </defs>
+                    )}
+
+                    {drawnShared.map((record) => {
+                      const d = polygonToPath(record.ring, backdrop);
+                      if (d === '') {
+                        return null;
+                      }
+                      const selected = selectedSharedId === record.id;
+                      return (
+                        <g
+                          key={record.id}
+                          className={`stany-shared-group${selected ? ' is-selected' : ''}`}
+                          style={{ '--stany-shared-color': record.color } as CSSProperties}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Общие ухожья: ${record.title} (схема)`}
+                          aria-pressed={selected}
+                          onClick={() => selectShared(record)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              selectShared(record);
+                            }
+                          }}
+                        >
+                          <title>
+                            {`${record.title}: схема по словесному описанию, не архивная межа; ` +
+                              `не опознаны: ${record.unresolved.map((u) => u.name).join(', ')}`}
+                          </title>
+                          <path className="stany-shared__fill" d={d} />
+                          <path className="stany-shared__line" d={d} />
+                          <path className="stany-shared__hit" d={d} />
+                        </g>
+                      );
+                    })}
 
                     {revision.stany.map((item) => {
                       const selected = item.id === stan.id;
@@ -1734,6 +1849,18 @@ export function StanySection() {
               {revision.id === 'r1624' && (
                 <button
                   type="button"
+                  className={`stany-shared-toggle${showShared ? ' is-on' : ''}`}
+                  aria-pressed={showShared}
+                  onClick={toggleShared}
+                >
+                  <span className="stany-shared-toggle__swatch" aria-hidden="true" />
+                  Общие ухожья Сыресей и Напольного, 1624–26 ({shared.length})
+                </button>
+              )}
+
+              {revision.id === 'r1624' && (
+                <button
+                  type="button"
                   className={`stany-marks-toggle${showMarks ? ' is-on' : ''}`}
                   aria-pressed={showMarks}
                   onClick={toggleMarks}
@@ -1852,6 +1979,46 @@ export function StanySection() {
                 </details>
               )}
 
+              {revision.id === 'r1624' && showShared && shared.length > 0 && (
+                <details className="stany-shared-list">
+                  <summary className="stany-shared-list__summary">
+                    Общие ухожья 1624–26 ({shared.length})
+                  </summary>
+                  <div className="stany-shared-list__body">
+                    {shared.map((record) => {
+                      const active = selectedSharedId === record.id;
+                      return (
+                        <button
+                          key={record.id}
+                          type="button"
+                          className={`stany-shared-chip${active ? ' is-selected' : ''}`}
+                          style={{ '--stany-shared-color': record.color } as CSSProperties}
+                          aria-pressed={active}
+                          title={sharedGroupTitle(record.group)}
+                          onClick={() => selectShared(record)}
+                        >
+                          <span className="stany-shared-chip__line" aria-hidden="true" />
+                          <span className="stany-shared-chip__text">
+                            <span className="stany-shared-chip__name">{record.title}</span>
+                            <span className="stany-shared-chip__meta">
+                              {record.entries.join(' · ')} · {record.pages}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {shared.some((record) => record.textOnly.length > 0) && (
+                      <p className="stany-shared-list__textonly">
+                        Без контура — только текстом:{' '}
+                        {shared
+                          .flatMap((record) => record.textOnly.map((item) => item.title))
+                          .join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                </details>
+              )}
+
               {revision.id === 'r1624' && showMarks && marks.length > 0 && (
                 <details className="stany-marks-list">
                   <summary className="stany-marks-list__summary">
@@ -1901,7 +2068,12 @@ export function StanySection() {
                   </p>
                 </header>
 
-                {selectedMark !== null ? (
+                {selectedShared !== null ? (
+                  <StanySharedCard
+                    record={selectedShared}
+                    onClose={() => setSelectedSharedId(null)}
+                  />
+                ) : selectedMark !== null ? (
                   <StanyMarkCard
                     mark={selectedMark}
                     onClose={() => setSelectedMarkId(null)}
@@ -2009,6 +2181,12 @@ export function StanySection() {
                   <p>
                     Бортные ухожья Сыресей — схема по словесному описанию писцовой книги 1624–26 гг.,
                     не архивная межа; площади не определяются.
+                  </p>
+                )}
+                {revision.id === 'r1624' && (
+                  <p>
+                    Общие ухожья Сыресей и Напольного — схема по словесному описанию писцовой книги
+                    1624–26 гг., не архивная межа; площади не определяются.
                   </p>
                 )}
                 {revision.id === 'r1624' && (

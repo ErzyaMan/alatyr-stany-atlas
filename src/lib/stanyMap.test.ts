@@ -8,11 +8,14 @@ import type {
   StanyMark,
   StanyRevision,
   StanySettlement,
+  StanyShared,
   StanyUyezd,
   StanyVillage,
 } from '../types';
 import {
   STANY_BORTNYE_GROUP_TITLES,
+  STANY_SHARED_GROUP_TITLES,
+  STANY_SHARED_TERMS,
   STANY_STATUS_LABELS,
   boundariesForRevision,
   bortnyeForRevision,
@@ -20,6 +23,7 @@ import {
   filterSettlementRecords,
   findStanAt,
   formatAreaKm2,
+  hasSharedGeometry,
   isPlaced,
   markerUnit,
   marksForRevision,
@@ -34,6 +38,8 @@ import {
   projectToCanvas,
   settlementsById,
   settlementIndex,
+  sharedForRevision,
+  sharedGroupTitle,
   stanLabelPoint,
   uniqueVillageNames,
   uyezdsForRevision,
@@ -159,7 +165,7 @@ describe('pickDefaultRevision / pickDefaultStan', () => {
     const r1762 = revision(1762, [stan('a', []), stan('nizsursky', [])]);
     const r1719 = revision(1719, [stan('a', [])]);
     const data = {
-      version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], marks: [], revisions: [r1719, r1745, r1762],
+      version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], shared: [], marks: [], revisions: [r1719, r1745, r1762],
     };
     const rev = pickDefaultRevision(data);
     expect(rev?.year).toBe(1762);
@@ -168,14 +174,14 @@ describe('pickDefaultRevision / pickDefaultStan', () => {
 
   it('falls back to the last revision and first stan', () => {
     const r1 = revision(1745, [stan('a', []), stan('b', [])]);
-    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], marks: [], revisions: [r1] };
+    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], shared: [], marks: [], revisions: [r1] };
     const rev = pickDefaultRevision(data);
     expect(rev?.year).toBe(1745);
     expect(rev ? pickDefaultStan(rev)?.id : null).toBe('a');
   });
 
   it('returns null on empty data', () => {
-    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], marks: [], revisions: [] };
+    const data = { version: 1, backdrop: BACKDROP, settlements: [], boundaries: [], uyezds: [], bortnye: [], shared: [], marks: [], revisions: [] };
     expect(pickDefaultRevision(data)).toBeNull();
     expect(pickDefaultStan(revision(1762, []))).toBeNull();
   });
@@ -391,6 +397,7 @@ describe('settlement helpers', () => {
     boundaries: [],
     uyezds: [],
     bortnye: [],
+    shared: [],
     marks: [],
     revisions: [
       revision(1719, [
@@ -792,11 +799,65 @@ describe('settlement helpers', () => {
       note: 'примечание',
       source: 'издание 2017 г.; OSM',
       disclaimer: 'дисклеймер',
+      quotes: [],
     };
     const other: StanyMark = { ...mark, id: 'mark-test' };
     expect(marksForRevision([mark, other], 'r1624')).toEqual([mark, other]);
     expect(marksForRevision([mark], 'r1762')).toEqual([]);
     expect(marksForRevision(undefined, 'r1624')).toEqual([]);
     expect(marksForRevision(null, 'r1624')).toEqual([]);
+  });
+
+  it('filters shared uhozhya by revision and resolves the group title and terms', () => {
+    const shared: StanyShared = {
+      id: 'shared-karavodner-1624',
+      revision: 'r1624',
+      stan: 'nizsursky',
+      group: 'syresi-napolnoye',
+      color: '#6a4fc8',
+      title: 'Общие бортные ухожья Сыресей и Напольного (Нижней)',
+      entries: ['№ 159', '№ 168'],
+      pages: 'с. 317, 324–325',
+      quote: 'цитата',
+      anchors: [
+        { name: 'Каля (устье у Суры)', modern: 'Каля', lat: 55.09171, lon: 46.43706 },
+      ],
+      hydronyms: [
+        { old: 'Каля (Кали)', modern: 'Каля', status: 'опознан', source: 'OSM' },
+      ],
+      unresolved: [{ name: 'устье Потшаны', note: 'не опознано' }],
+      ring: [[46.4077, 55.0731], [46.43706, 55.09171], [46.3105, 55.0798]],
+      textOnly: [
+        {
+          id: 'shared-ransrynskaya-1624',
+          title: 'Рансрынская ухожей',
+          entries: ['№ 159'],
+          pages: 'с. 317',
+          quote: 'цитата',
+          note: 'примечание',
+        },
+      ],
+      note: 'примечание',
+      disclaimer: 'Схема по словесному описанию, не архивная межа; площади не определяются.',
+    };
+    const other: StanyShared = { ...shared, id: 'shared-test' };
+    const empty: StanyShared = { ...shared, id: 'shared-empty', ring: [] };
+    expect(sharedForRevision([shared, other], 'r1624')).toEqual([shared, other]);
+    expect(sharedForRevision([shared], 'r1762')).toEqual([]);
+    expect(sharedForRevision(undefined, 'r1624')).toEqual([]);
+    expect(sharedForRevision(null, 'r1624')).toEqual([]);
+    expect(STANY_SHARED_GROUP_TITLES['syresi-napolnoye']).toBe(
+      'Общие ухожья Сыресей и Напольного (Нижней)',
+    );
+    expect(sharedGroupTitle('syresi-napolnoye')).toBe(
+      'Общие ухожья Сыресей и Напольного (Нижней)',
+    );
+    expect(sharedGroupTitle('unknown')).toBe('unknown');
+    expect(STANY_SHARED_TERMS).toBe(
+      'Судеревщики — совладельцы одного бортного ухожья: доли, оброк, знамёна. ' +
+        'Сумещики — соседи по меже.',
+    );
+    expect(hasSharedGeometry(shared)).toBe(true);
+    expect(hasSharedGeometry(empty)).toBe(false);
   });
 });

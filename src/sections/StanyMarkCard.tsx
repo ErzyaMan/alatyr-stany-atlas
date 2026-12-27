@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { StanyMark } from '../types';
-import { STANY_STATUS_LABELS } from '../lib/stanyMap';
+import { STANY_SHARED_TERMS, STANY_STATUS_LABELS } from '../lib/stanyMap';
+import { StanyQuoteList } from './StanyQuoteList';
 
 export interface StanyMarkCardProps {
   mark: StanyMark;
@@ -40,6 +41,13 @@ export function StanyMarkCard({ mark, onClose }: StanyMarkCardProps) {
       <blockquote className="stany-mark__quote">«{mark.quote}»</blockquote>
       <h4 className="stany-boundary__subhead">Бортные ухожья</h4>
       <p className="stany-mark__bortnye">{mark.bortnye}</p>
+      {mark.quotes.length > 0 && (
+        <>
+          <h4 className="stany-boundary__subhead">Судеревщики и межи</h4>
+          <p className="stany-shared__terms">{STANY_SHARED_TERMS}</p>
+          <StanyQuoteList quotes={mark.quotes} />
+        </>
+      )}
       <p className="stany-mark__note">{mark.note}</p>
       <p className="stany-mark__source">{mark.source}</p>
       <p className="stany-mark__disclaimer">{mark.disclaimer}</p>

@@ -59,6 +59,18 @@ export interface StanyHydronym {
   source: string;
 }
 
+export interface StanyQuote {
+  entry: string;
+  pages: string;
+  label: string;
+  quote: string;
+  note: string;
+}
+
+export interface StanyQuoteBlock {
+  quotes: StanyQuote[];
+}
+
 export interface StanyBoundary {
   id: string;
   revision: 'r1624';
@@ -76,6 +88,7 @@ export interface StanyBoundary {
   hydronyms: StanyHydronym[];
   polygons: [number, number][][];
   note: string;
+  common?: StanyQuoteBlock;
 }
 
 export type StanyBortnyHydronym = StanyHydronym;
@@ -115,6 +128,40 @@ export interface StanyMark {
   bortnye: string;
   note: string;
   source: string;
+  disclaimer: string;
+  quotes: StanyQuote[];
+}
+
+export interface StanySharedText {
+  id: string;
+  title: string;
+  entries: string[];
+  pages: string;
+  quote: string;
+  note: string;
+}
+
+export interface StanySharedUnresolved {
+  name: string;
+  note: string;
+}
+
+export interface StanyShared {
+  id: string;
+  revision: 'r1624';
+  stan: string;
+  group: string;
+  color: string;
+  title: string;
+  entries: string[];
+  pages: string;
+  quote: string;
+  anchors: StanyAnchor[];
+  hydronyms: StanyHydronym[];
+  unresolved: StanySharedUnresolved[];
+  ring: [number, number][];
+  textOnly: StanySharedText[];
+  note: string;
   disclaimer: string;
 }
 
@@ -170,6 +217,7 @@ export interface StanyData {
   boundaries: StanyBoundary[];
   uyezds: StanyUyezd[];
   bortnye: StanyBortny[];
+  shared: StanyShared[];
   marks: StanyMark[];
   revisions: StanyRevision[];
 }

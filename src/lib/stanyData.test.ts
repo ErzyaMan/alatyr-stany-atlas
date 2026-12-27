@@ -40,7 +40,7 @@ function allVillages(): YearVillage[] {
 
 describe('stany.json contract', () => {
   it('contains the seven revisions in chronological order', () => {
-    expect(DATA.version).toBe(8);
+    expect(DATA.version).toBe(9);
     expect(DATA.revisions.map((r) => r.year)).toEqual(YEARS);
     expect(DATA.revisions.map((r) => r.id)).toEqual([
       'r1624',
@@ -718,6 +718,126 @@ describe('stany.json contract', () => {
       expect(marksForRevision(DATA.marks, revision.id)).toHaveLength(
         revision.id === 'r1624' ? 1 : 0,
       );
+    }
+  });
+
+  it('quotes the Ryndino mark as sudelevshchiki and a border landmark', () => {
+    const mark = DATA.marks[0];
+    expect(mark.quotes.map((q) => q.entry)).toEqual([
+      '№ 160',
+      '№ 161',
+      '№ 162',
+      '№ 167',
+      '№ 168',
+    ]);
+    expect(mark.quotes.map((q) => q.pages)).toEqual([
+      'с. 317–318',
+      'с. 318–319',
+      'с. 319–320',
+      'с. 324',
+      'с. 324–325',
+    ]);
+    for (const q of mark.quotes) {
+      expect(q.label.trim()).not.toBe('');
+      expect(q.quote.trim()).not.toBe('');
+      expect(q.note.trim()).not.toBe('');
+    }
+    expect(mark.quotes[0].quote).toContain('рындинские Енай мурза Тарханов');
+    expect(mark.quotes[1].quote).toContain('рындинская мордва Енай Тарханов');
+    expect(mark.quotes[2].quote).toContain('рындинские мурзы Енай Торханов');
+    expect(mark.quotes[3].quote).toContain('до деревни Рындины');
+    expect(mark.quotes[4].quote).toContain('до Рындины деревни');
+  });
+
+  it('attaches common bortnye uhozhya quotes only to the two borders', () => {
+    const withCommon = DATA.boundaries.filter((b) => b.common !== undefined);
+    expect(withCommon.map((b) => b.id)).toEqual(['nizhnyaya', 'syreseva-tulupova']);
+    expect(DATA.boundaries.filter((b) => b.common === undefined)).toHaveLength(27);
+    for (const boundary of withCommon) {
+      const quotes = boundary.common!.quotes;
+      expect(quotes.map((q) => q.entry)).toEqual(['№ 159', '№ 167', '№ 168']);
+      for (const q of quotes) {
+        expect(q.pages.trim()).not.toBe('');
+        expect(q.label.trim()).not.toBe('');
+        expect(q.quote.trim()).not.toBe('');
+        expect(q.note.trim()).not.toBe('');
+      }
+      expect(quotes[0].quote).toContain('Караводнер');
+      expect(quotes[0].quote).toContain('нижневскою мордвою');
+      expect(quotes[1].quote).toContain('сыресевского поля');
+      expect(quotes[2].quote).toContain('Кечата Булатов');
+    }
+  });
+
+  it('contains the shared bortnye uhozhya scheme of Syresi and Napolnoye', () => {
+    expect(DATA.shared).toHaveLength(1);
+    const shared = DATA.shared[0];
+    expect(shared).toMatchObject({
+      id: 'shared-karavodner-1624',
+      revision: 'r1624',
+      stan: 'nizsursky',
+      group: 'syresi-napolnoye',
+      color: '#6a4fc8',
+      title: 'Общие бортные ухожья Сыресей и Напольного (Нижней)',
+      entries: ['№ 159', '№ 168'],
+      pages: 'с. 317, 324–325',
+    });
+    expect(shared.quote).toContain('Караводнер с нижневскою мордвою от речки Кали до Суры');
+    expect(shared.disclaimer).toBe(
+      'Схема по словесному описанию, не архивная межа; площади не определяются.',
+    );
+    expect(shared.anchors.map((a) => a.name)).toEqual([
+      'Каля (устье у Суры)',
+      'Сура',
+      'Напольное',
+      'Рындино',
+      'Сыреси',
+    ]);
+    expect(shared.anchors.map((a) => [a.lat, a.lon])).toEqual([
+      [55.09171, 46.43706],
+      [55.12594, 46.43945],
+      [55.1289, 46.3509],
+      [55.0798, 46.3105],
+      [55.0731, 46.4077],
+    ]);
+    expect(shared.hydronyms.map((h) => [h.old, h.modern, h.status])).toEqual([
+      ['Каля (Кали)', 'Каля', 'опознан'],
+      ['Сура', 'Сура', 'опознан'],
+      ['Потшана (усть Потшаны)', 'не опознан', 'не опознан'],
+    ]);
+    expect(shared.unresolved.map((u) => u.name)).toEqual([
+      'устье Потшаны',
+      'Нижневская дорога',
+    ]);
+    expect(shared.ring).toHaveLength(32);
+    expect(shared.ring[0]).toEqual([46.4077, 55.0731]);
+    expect(shared.ring[24]).toEqual([46.43706, 55.09171]);
+    expect(shared.ring[shared.ring.length - 1]).toEqual([46.3105, 55.0798]);
+    for (const [lon, lat] of shared.ring) {
+      const p = projectToCanvas(lon, lat, DATA.backdrop);
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThanOrEqual(DATA.backdrop.width);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThanOrEqual(DATA.backdrop.height);
+    }
+    expect(shared.ring[0]).not.toEqual(shared.ring[shared.ring.length - 1]);
+    expect(shared.textOnly.map((t) => t.id)).toEqual([
+      'shared-ransrynskaya-1624',
+      'shared-korshanskaya-1624',
+    ]);
+    expect(shared.textOnly.map((t) => t.title)).toEqual([
+      'Рансрынская ухожей',
+      'Коршанская ухожей',
+    ]);
+    expect(shared.textOnly[0].quote).toContain('Кевмерские');
+    expect(shared.textOnly[1].quote).toContain('Кечата Булатов');
+    expect(shared.note).toContain('судеревщики');
+    expect('areaKm2' in shared).toBe(false);
+    expect('polygons' in shared).toBe(false);
+    expect('geometry' in shared).toBe(false);
+    for (const t of shared.textOnly) {
+      expect('ring' in t).toBe(false);
+      expect('areaKm2' in t).toBe(false);
     }
   });
 });

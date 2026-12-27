@@ -74,4 +74,64 @@ describe('StanyBoundaryCard', () => {
     expect(html).toContain('data-geometry="solid"');
     expect(html).toContain('Сплошной контур');
   });
+
+  it('omits the common bortnye uhozhya section when the boundary has no common quotes', () => {
+    const html = render(DASHED);
+    expect(html).not.toContain('Общие бортные ухожья');
+    expect(html).not.toContain('stany-shared-quotes');
+    expect(html).not.toContain('stany-shared__terms');
+  });
+
+  it('shows the common bortnye uhozhya terms and quotes between the anchors and the note', () => {
+    const html = render({
+      ...DASHED,
+      common: {
+        quotes: [
+          {
+            entry: '№ 159',
+            pages: 'с. 317',
+            label: 'Караводнер',
+            quote: 'Другая Тепаевская ж вотчина Караводнер с нижневскою мордвою…',
+            note: 'Общее ухожье Сыресей и Напольного.',
+          },
+          {
+            entry: '№ 167',
+            pages: 'с. 324',
+            label: 'Ухожья д. Нижней',
+            quote: '…да сыресевского поля по правой ж стороне до Евлея…',
+            note: 'Сыреси — соседний ориентир межи.',
+          },
+          {
+            entry: '№ 168',
+            pages: 'с. 324–325',
+            label: 'Коршанская ухожей',
+            quote: '…деревни Сыревы мордва Кечата Булатов з братьею…',
+            note: 'Сыресевцы — судеревщики Коршанской.',
+          },
+        ],
+      },
+    });
+    expect(html).toContain('Общие бортные ухожья');
+    expect(html).toContain(
+      'Судеревщики — совладельцы одного бортного ухожья: доли, оброк, знамёна. ' +
+        'Сумещики — соседи по меже.',
+    );
+    expect(html).toContain('stany-shared-quotes');
+    expect(html).toContain('№ 159 · с. 317');
+    expect(html).toContain('Караводнер');
+    expect(html).toContain('«Другая Тепаевская ж вотчина Караводнер с нижневскою мордвою…»');
+    expect(html).toContain('Общее ухожье Сыресей и Напольного.');
+    expect(html).toContain('№ 167 · с. 324');
+    expect(html).toContain('Ухожья д. Нижней');
+    expect(html).toContain('«…да сыресевского поля по правой ж стороне до Евлея…»');
+    expect(html).toContain('№ 168 · с. 324–325');
+    expect(html).toContain('Коршанская ухожей');
+    expect(html).toContain('«…деревни Сыревы мордва Кечата Булатов з братьею…»');
+    const anchorsAt = html.indexOf('stany-boundary__anchors');
+    const commonAt = html.indexOf('Общие бортные ухожья');
+    const noteAt = html.indexOf('stany-boundary__note');
+    expect(anchorsAt).toBeGreaterThan(-1);
+    expect(commonAt).toBeGreaterThan(anchorsAt);
+    expect(noteAt).toBeGreaterThan(commonAt);
+  });
 });
