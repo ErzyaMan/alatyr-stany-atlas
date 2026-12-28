@@ -990,9 +990,9 @@ describe('stany.json contract', () => {
     }
   });
 
-  it('contains the ten bortnye uhozhya records of Syresi and Napolnoye without invented geometry or areas', () => {
-    expect(DATA.bortnye).toHaveLength(10);
-    expect(DATA.bortnye.map((b) => b.id)).toEqual([
+  it('contains the 218 bortnye uhozhya records of the 1624-26 book without invented geometry or areas', () => {
+    expect(DATA.bortnye).toHaveLength(218);
+    const OLD_BORT_IDS = [
       'bort-158',
       'bort-159',
       'bort-160',
@@ -1003,8 +1003,15 @@ describe('stany.json contract', () => {
       'bort-167',
       'bort-168',
       'bort-219',
+    ];
+    const OLD_BORT_NUMS = new Set([158, 159, 160, 161, 162, 181, 166, 167, 168, 219]);
+    expect(DATA.bortnye.map((b) => b.id)).toEqual([
+      ...OLD_BORT_IDS,
+      ...Array.from({ length: 220 }, (_, i) => i + 1)
+        .filter((n) => n !== 66 && n !== 92 && !OLD_BORT_NUMS.has(n))
+        .map((n) => `bort-${n}`),
     ]);
-    expect(DATA.bortnye.map((b) => b.entries)).toEqual([
+    expect(DATA.bortnye.slice(0, 10).map((b) => b.entries)).toEqual([
       ['№ 158'],
       ['№ 159'],
       ['№ 160'],
@@ -1016,7 +1023,7 @@ describe('stany.json contract', () => {
       ['№ 168'],
       ['№ 219'],
     ]);
-    expect(DATA.bortnye.map((b) => b.pages)).toEqual([
+    expect(DATA.bortnye.slice(0, 10).map((b) => b.pages)).toEqual([
       'с. 316–317',
       'с. 317',
       'с. 317–318',
@@ -1028,7 +1035,7 @@ describe('stany.json contract', () => {
       'с. 324–325',
       'с. 349–350',
     ]);
-    expect(DATA.bortnye.map((b) => b.group)).toEqual([
+    expect(DATA.bortnye.slice(0, 10).map((b) => b.group)).toEqual([
       'syresi',
       'syresi',
       'syresi',
@@ -1040,7 +1047,7 @@ describe('stany.json contract', () => {
       'napolnoye',
       'napolnoye',
     ]);
-    expect(DATA.bortnye.map((b) => b.color)).toEqual([
+    expect(DATA.bortnye.slice(0, 10).map((b) => b.color)).toEqual([
       '#8a5a2b',
       '#8a5a2b',
       '#8a5a2b',
@@ -1051,22 +1058,154 @@ describe('stany.json contract', () => {
       '#6b7a1f',
       '#6b7a1f',
       '#6b7a1f',
+    ]);
+    for (const b of DATA.bortnye.slice(10)) {
+      const num = Number(b.id.slice(5));
+      expect(b.id).toMatch(/^bort-\d+$/);
+      expect(b.entries).toEqual([`№ ${num}`]);
+      expect(b.pages).toMatch(/^с\. \d+(–\d+)?$/);
+    }
+    const groupOf = (group: string) => DATA.bortnye.filter((b) => b.group === group);
+    const syresi = groupOf('syresi');
+    const napolnoye = groupOf('napolnoye');
+    const verkhosursky = groupOf('verkhosursky');
+    const verkhalatyrsky = groupOf('verkhalatyrsky');
+    const nizsurskyOther = groupOf('nizsursky');
+    expect(syresi).toHaveLength(6);
+    expect(napolnoye).toHaveLength(4);
+    expect(verkhosursky.map((b) => b.id)).toEqual(
+      Array.from({ length: 47 }, (_, i) => `bort-${i + 1}`),
+    );
+    expect(
+      verkhosursky.every((b) => b.color === '#2a9d8f' && b.stan === 'verkhosursky'),
+    ).toBe(true);
+    expect(verkhosursky.every((b) => b.revision === 'r1624')).toBe(true);
+    expect(verkhalatyrsky.map((b) => b.id)).toEqual([
+      ...Array.from({ length: 18 }, (_, i) => `bort-${48 + i}`),
+      ...Array.from({ length: 19 }, (_, i) => `bort-${67 + i}`),
+    ]);
+    expect(
+      verkhalatyrsky.every((b) => b.color === '#d97706' && b.stan === 'verkhalatyrsky'),
+    ).toBe(true);
+    expect(verkhalatyrsky.every((b) => b.revision === 'r1624')).toBe(true);
+    expect(nizsurskyOther).toHaveLength(124);
+    expect(
+      nizsurskyOther.every((b) => b.color === '#c026d3' && b.stan === 'nizsursky'),
+    ).toBe(true);
+    expect(
+      nizsurskyOther.every((b) => {
+        const num = Number(b.id.slice(5));
+        return num >= 86 && num <= 220 && num !== 92 && !OLD_BORT_NUMS.has(num);
+      }),
+    ).toBe(true);
+    expect([
+      syresi.length,
+      napolnoye.length,
+      verkhosursky.length,
+      verkhalatyrsky.length,
+      nizsurskyOther.length,
+    ].reduce((a, b) => a + b, 0)).toBe(DATA.bortnye.length);
+    expect([...new Set(DATA.bortnye.map((b) => b.group))].sort()).toEqual([
+      'napolnoye',
+      'nizsursky',
+      'syresi',
+      'verkhalatyrsky',
+      'verkhosursky',
     ]);
 
-    const niz = rev(1624).stany.find((s) => s.id === 'nizsursky')!;
-    const layerNames = new Set(niz.villages.map((v) => v.name));
+    const stanLayer = new Map<string, Set<string>>();
+    for (const stan of rev(1624).stany) {
+      stanLayer.set(stan.id, new Set(stan.villages.map((v) => v.name)));
+    }
+    const extraVillages: Record<string, string[]> = {
+      verkhosursky: [
+        'Кирдяево',
+        'Кожарок',
+        'Коржерок',
+        'Кши',
+        'Не указана',
+        'Нейманы',
+        'Новые Нейманы',
+        'Пермис',
+        'Порамзино Городище',
+        'Сайнины выставки',
+        'Сары Бахтина',
+        'Сары Бахтина Лашинскова беляка',
+        'Торханова',
+      ],
+      verkhalatyrsky: [
+        'Болдина выставка',
+        'Кендя',
+        'Кергуды',
+        'Кергуцкая выставка',
+        'Малая Кергуда',
+        'Новые Кергуды',
+        'Поводимово',
+        'Резоватова',
+        'Собанчеева',
+        'Старые Кергуды',
+        'Тургакова',
+      ],
+      nizsursky: [
+        'Альмешева',
+        'Атрачю',
+        'Ахтышева',
+        'Баевская выставка',
+        'Баинзерская выставка',
+        'Елаева',
+        'Игнатова',
+        'Кергуды',
+        'Кирдяева',
+        'Кобаева',
+        'Коласева, Тетингеева тож',
+        'Коржерок',
+        'Кормаки',
+        'Кутасова',
+        'Кучюмова',
+        'Лобаски',
+        'Мокшазарова',
+        'Мокшазоровская',
+        'Не указана',
+        'Новая Баева',
+        'Новые Нейманы',
+        'Ногаева',
+        'Пичевель',
+        'Поводимово',
+        'Подгородная',
+        'Поева',
+        'Пойбердина',
+        'Полатово',
+        'Польская',
+        'Старая Кирзять',
+        'Старая Морга',
+        'Старые Нейманы',
+        'Стемас',
+        'Татарова',
+        'Челдяева',
+        'Чемакина',
+        'Чеманина',
+        'Чорново Порамзы',
+        'Чёрная Парамза',
+        'Шигай',
+        'Шичеватова',
+        'Шугурова',
+        'Щуватова Полянка',
+      ],
+    };
     const statuses = new Set<string>();
     for (const b of DATA.bortnye) {
       expect(b.revision).toBe('r1624');
-      expect(b.stan).toBe('nizsursky');
       expect(b.title.trim()).not.toBe('');
       expect(b.quote.trim().length).toBeGreaterThan(100);
       expect(b.quote).not.toMatch(/Мордовский фронтир|Книги письма и меры|PDFPAGE/);
       expect(b.quote).not.toContain('\n');
       expect(b.note).toContain('Контур и площадь не определяются');
-      expect(b.villageNames).toHaveLength(1);
+      expect(b.villageNames.length).toBeGreaterThan(0);
+      expect(new Set(b.villageNames).size).toBe(b.villageNames.length);
+      const own = stanLayer.get(b.stan) ?? new Set<string>();
+      const extra = new Set(extraVillages[b.stan] ?? []);
       for (const name of b.villageNames) {
-        expect(layerNames.has(name)).toBe(true);
+        expect(own.has(name) || extra.has(name), `${b.id}: ${b.stan}/${name}`).toBe(true);
       }
       expect(b.holders.length).toBeGreaterThan(0);
       expect(b.uhozhya.length).toBeGreaterThan(0);
@@ -1091,14 +1230,31 @@ describe('stany.json contract', () => {
       }
     }
     expect(statuses).toEqual(new Set(['опознан', 'предположительно', 'не опознан']));
-    for (const b of DATA.bortnye.filter((x) => x.group === 'syresi')) {
+    expect(
+      new Set(DATA.bortnye.slice(10).flatMap((b) => b.hydronyms.map((h) => h.status))),
+    ).toEqual(new Set(['опознан', 'предположительно', 'не опознан']));
+    for (const b of syresi) {
+      expect(b.stan).toBe('nizsursky');
       expect(b.note).toContain('Пиняев');
       expect(b.note).toContain('Сыресева');
       expect(b.villageNames).toEqual(['Сыресева, а Тулупова тож']);
     }
-    for (const b of DATA.bortnye.filter((x) => x.group === 'napolnoye')) {
+    for (const b of napolnoye) {
+      expect(b.stan).toBe('nizsursky');
       expect(b.villageNames).toEqual(['Нижняя']);
       expect(b.note).not.toContain('Пиняев');
+      expect(b.note).not.toContain('ПГМ');
+      for (const h of b.hydronyms) {
+        expect(h.source).not.toContain('ПГМ');
+      }
+    }
+    for (const b of [...verkhosursky, ...verkhalatyrsky, ...nizsurskyOther]) {
+      expect(b.stan).toBe(b.group);
+      expect(b.quote).not.toContain('[№ 66]');
+      expect(b.quote).not.toContain('[№ 92]');
+      expect(b.quote).not.toContain(' Стан Верхалатарской');
+      expect(b.quote).not.toContain(' Стан Низсурскои');
+      expect(b.quote.startsWith('(Л. 216)')).toBe(false);
       expect(b.note).not.toContain('ПГМ');
       for (const h of b.hydronyms) {
         expect(h.source).not.toContain('ПГМ');
@@ -1245,9 +1401,204 @@ describe('stany.json contract', () => {
       status: 'не опознан',
     });
 
+    expect(byId.get('bort-1')).toMatchObject({
+      group: 'verkhosursky',
+      color: '#2a9d8f',
+      stan: 'verkhosursky',
+      title: 'Бортной ухожей без названия (д. Сары Бахтина)',
+      entries: ['№ 1'],
+      pages: 'с. 205',
+      holders: ['Китай — сын Еналея Шугорова'],
+      uhozhya: ['Без названия'],
+      villageNames: ['Сары Бахтина'],
+    });
+    expect(byId.get('bort-1')?.quote.startsWith(
+      'Деревни Сары Бахты со князь Еналея Шугорова',
+    )).toBe(true);
+    expect(byId.get('bort-1')?.quote.endsWith(
+      'И оброк с тое вотчины платит тот же.',
+    )).toBe(true);
+    expect(byId.get('bort-1')?.note).not.toContain('Деревня в статье не названа');
+    expect(hydronym('bort-1', 'не указан')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+
+    expect(byId.get('bort-47')).toMatchObject({
+      group: 'verkhosursky',
+      color: '#2a9d8f',
+      stan: 'verkhosursky',
+      title: 'Мочаколской ухожей (деревня не указана)',
+      entries: ['№ 47'],
+      pages: 'с. 233',
+      holders: [
+        'Собайко Кумоняев',
+        'Досай Вирясев',
+        'Пахмус Вирясев',
+        'Чиндяс Нороватов',
+        'Отюш Вирясев',
+        'Уракчей Видяев',
+      ],
+      uhozhya: ['Мочаколской'],
+      villageNames: ['Не указана'],
+    });
+    expect(byId.get('bort-47')?.quote.endsWith('в ободу, написаны.')).toBe(true);
+    expect(byId.get('bort-47')?.note).toContain('деревня в статье не названа');
+    expect(hydronym('bort-47', 'Кудее')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+
+    expect(byId.get('bort-65')).toMatchObject({
+      group: 'verkhalatyrsky',
+      color: '#d97706',
+      stan: 'verkhalatyrsky',
+      title: 'Сурской, Ведялбулак Буланской, Верзебуланской и др. ухожья (д. Порадеева)',
+      entries: ['№ 65'],
+      pages: 'с. 245–246',
+      holders: [
+        'Мурзай Волдосев',
+        'Толгуш Отюшев',
+        'Тарпай Мортасов',
+        'Мучкомас Кельдюшев',
+        'Миня Полатов с братьею и товарищами',
+      ],
+      uhozhya: ['Сурской', 'Ведялбулак Буланской', 'Верзебуланской', 'Опранерской'],
+      villageNames: ['Порадеева'],
+    });
+    expect(byId.get('bort-65')?.quote.endsWith('в ободу, написаны.')).toBe(true);
+    expect(hydronym('bort-65', 'Нуя')).toMatchObject({ modern: 'Нуя', status: 'опознан' });
+    expect(hydronym('bort-65', 'Алатырь')).toMatchObject({
+      modern: 'Алатырь',
+      status: 'опознан',
+    });
+
+    expect(byId.get('bort-87')).toMatchObject({
+      group: 'nizsursky',
+      color: '#c026d3',
+      stan: 'nizsursky',
+      title: 'Чюкальской ухожей (д. Старая Чюкалы)',
+      entries: ['№ 87'],
+      pages: 'с. 264–265',
+      holders: ['Укуч Козяшев', 'Сед Тюгаев', 'Сайгуш Текаев'],
+      uhozhya: ['Чюкальской'],
+      villageNames: ['Старая Чюкалы'],
+    });
+    expect(byId.get('bort-87')?.quote.startsWith('Тое ж деревни Старых Чюкал')).toBe(true);
+    for (const [oldName, modern] of [
+      ['Меня', 'Меня'],
+      ['Алатырь', 'Алатырь'],
+      ['Пьяна', 'Пьяна'],
+      ['Сарга', 'Сарга'],
+    ] as const) {
+      expect(hydronym('bort-87', oldName)).toMatchObject({ modern, status: 'опознан' });
+    }
+    expect(hydronym('bort-87', 'Евлея')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+
+    expect(byId.get('bort-91')).toMatchObject({
+      title: 'Мокшавидкой ухожей (д. Малая Чюкалы, Андреевка тож)',
+      entries: ['№ 91'],
+      holders: [
+        'Вочман Судосев',
+        'Старко Отяшев',
+        'Собай Романов',
+        'Сарай Сюфтясев',
+        'Козанчей Онасев',
+      ],
+      uhozhya: ['Мокшавидкой'],
+      villageNames: ['Малая Чюкалы, Андреевка тож'],
+    });
+    expect(byId.get('bort-91')?.quote.endsWith('в их ободех.')).toBe(true);
+
+    expect(byId.get('bort-186')).toMatchObject({
+      title: 'Бортной ухожей без названия (деревня не указана)',
+      entries: ['№ 186'],
+      holders: ['Ялклыч Тоушев'],
+      uhozhya: ['Без названия'],
+      villageNames: ['Не указана'],
+    });
+    expect(byId.get('bort-186')?.quote.startsWith(
+      'За князь Ялклычом Тоушевым вотчина бортной ухожей.',
+    )).toBe(true);
+    expect(byId.get('bort-186')?.note).toContain('деревня в статье не названа');
+
+    expect(byId.get('bort-199')).toMatchObject({
+      title: 'Рыбные ловли и бобровые гоны (д. Чемакина)',
+      entries: ['№ 199'],
+      holders: ['Суродей Мирясев'],
+      uhozhya: ['Рыбные ловли и бобровые гоны'],
+      villageNames: ['Чемакина'],
+    });
+    expect(byId.get('bort-199')?.quote.startsWith(
+      'Деревня Чемакиной за мордвином за Суродеем Мирясевым',
+    )).toBe(true);
+
+    expect(byId.get('bort-202')).toMatchObject({
+      title: 'Кирменской ухожей (д. Стемас)',
+      entries: ['№ 202'],
+      pages: 'с. 340–341',
+      holders: ['Калинка Оносов', 'Тренька Оносов', 'Якунька Еустратьев'],
+      uhozhya: ['Кирменской'],
+      villageNames: ['Стемас'],
+    });
+    for (const fragment of [
+      'Прокофья Федорова',
+      'Нила Онтипьева',
+      'Пимина Васильева',
+      'крестьянами',
+    ]) {
+      expect(byId.get('bort-202')?.note).toContain(fragment);
+    }
+    expect(hydronym('bort-202', 'Сура')).toMatchObject({ modern: 'Сура', status: 'опознан' });
+    for (const oldName of ['Сосновка', 'Глухое', 'Кривое']) {
+      expect(hydronym('bort-202', oldName)).toMatchObject({
+        modern: 'не опознан',
+        status: 'не опознан',
+      });
+    }
+
+    expect(byId.get('bort-204')).toMatchObject({
+      title: 'Арзяболонской ухожей (деревня не указана)',
+      entries: ['№ 204'],
+      holders: ['Мурзай Волдосеев'],
+      uhozhya: ['Арзяболонской'],
+      villageNames: ['Не указана'],
+    });
+    expect(byId.get('bort-204')?.quote.startsWith(
+      'За Мурзаем за Волдосеевым вотчина (Л. 452 об.) бортной',
+    )).toBe(true);
+    expect(hydronym('bort-204', 'Нуя')).toMatchObject({ modern: 'Нуя', status: 'опознан' });
+
+    expect(byId.get('bort-207')).toMatchObject({
+      title: 'Крумалкальской ухожей (д. Щуватова Полянка)',
+      entries: ['№ 207'],
+      holders: ['Чермоня Тенаев'],
+      uhozhya: ['Крумалкальской'],
+      villageNames: ['Щуватова Полянка'],
+    });
+    expect(hydronym('bort-207', 'не указан')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+
+    expect(byId.get('bort-220')).toMatchObject({
+      title: 'Чермонской ухожей (д. Чемакина)',
+      entries: ['№ 220'],
+      pages: 'с. 349–350',
+      holders: ['Еманя Тотаров'],
+      uhozhya: ['Чермонской'],
+      villageNames: ['Чемакина'],
+    });
+    expect(byId.get('bort-220')?.quote.endsWith('написаны.')).toBe(true);
+    expect(byId.get('bort-220')?.quote).not.toContain('И всего');
+    expect(hydronym('bort-220', 'Сура')).toMatchObject({ modern: 'Сура', status: 'опознан' });
+
     for (const revision of DATA.revisions) {
       expect(bortnyeForRevision(DATA.bortnye, revision.id)).toHaveLength(
-        revision.id === 'r1624' ? 10 : 0,
+        revision.id === 'r1624' ? 218 : 0,
       );
     }
   });

@@ -175,7 +175,10 @@ export function uyezdsForRevision(
 /** Titles of the groups of bortnye uhozhya records. */
 export const STANY_BORTNYE_GROUP_TITLES: Readonly<Record<string, string>> = {
   syresi: 'Бортные ухожья Сыресей (№ 158–162, 181)',
+  verkhosursky: 'Бортные ухожья Верхосурского стана (№ 1–47)',
   napolnoye: 'Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)',
+  verkhalatyrsky: 'Бортные ухожья Верхолатырского стана (№ 48–65, 67–85)',
+  nizsursky: 'Бортные ухожья Низсурского стана (прочие, № 86–220)',
 };
 
 export function bortnyeGroupTitle(group: string): string {

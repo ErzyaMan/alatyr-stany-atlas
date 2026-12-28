@@ -797,6 +797,24 @@ describe('settlement helpers', () => {
     expect(bortnyeGroupTitle('napolnoye')).toBe(
       'Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)',
     );
+    expect(STANY_BORTNYE_GROUP_TITLES.verkhosursky).toBe(
+      'Бортные ухожья Верхосурского стана (№ 1–47)',
+    );
+    expect(bortnyeGroupTitle('verkhosursky')).toBe(
+      'Бортные ухожья Верхосурского стана (№ 1–47)',
+    );
+    expect(STANY_BORTNYE_GROUP_TITLES.verkhalatyrsky).toBe(
+      'Бортные ухожья Верхолатырского стана (№ 48–65, 67–85)',
+    );
+    expect(bortnyeGroupTitle('verkhalatyrsky')).toBe(
+      'Бортные ухожья Верхолатырского стана (№ 48–65, 67–85)',
+    );
+    expect(STANY_BORTNYE_GROUP_TITLES.nizsursky).toBe(
+      'Бортные ухожья Низсурского стана (прочие, № 86–220)',
+    );
+    expect(bortnyeGroupTitle('nizsursky')).toBe(
+      'Бортные ухожья Низсурского стана (прочие, № 86–220)',
+    );
     expect(bortnyeGroupTitle('unknown')).toBe('unknown');
     const nap: StanyBortny = {
       ...bortny,
@@ -806,7 +824,31 @@ describe('settlement helpers', () => {
       villageNames: ['Нижняя'],
     };
     const nap2: StanyBortny = { ...nap, id: 'bort-167' };
-    expect(groupBortnye([bortny, nap, other, nap2])).toEqual([
+    const verkh: StanyBortny = {
+      ...bortny,
+      id: 'bort-1',
+      stan: 'verkhosursky',
+      group: 'verkhosursky',
+      color: '#2a9d8f',
+      villageNames: ['Сары Бахтина'],
+    };
+    const verkh2: StanyBortny = { ...verkh, id: 'bort-2' };
+    const latyr: StanyBortny = {
+      ...bortny,
+      id: 'bort-48',
+      stan: 'verkhalatyrsky',
+      group: 'verkhalatyrsky',
+      color: '#d97706',
+      villageNames: ['Лунга'],
+    };
+    const nizOther: StanyBortny = {
+      ...bortny,
+      id: 'bort-87',
+      group: 'nizsursky',
+      color: '#c026d3',
+      villageNames: ['Старая Чюкалы'],
+    };
+    expect(groupBortnye([bortny, verkh, nap, other, latyr, nap2, verkh2, nizOther])).toEqual([
       {
         id: 'syresi',
         title: 'Бортные ухожья Сыресей (№ 158–162, 181)',
@@ -814,10 +856,28 @@ describe('settlement helpers', () => {
         records: [bortny, other],
       },
       {
+        id: 'verkhosursky',
+        title: 'Бортные ухожья Верхосурского стана (№ 1–47)',
+        color: '#2a9d8f',
+        records: [verkh, verkh2],
+      },
+      {
         id: 'napolnoye',
         title: 'Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)',
         color: '#6b7a1f',
         records: [nap, nap2],
+      },
+      {
+        id: 'verkhalatyrsky',
+        title: 'Бортные ухожья Верхолатырского стана (№ 48–65, 67–85)',
+        color: '#d97706',
+        records: [latyr],
+      },
+      {
+        id: 'nizsursky',
+        title: 'Бортные ухожья Низсурского стана (прочие, № 86–220)',
+        color: '#c026d3',
+        records: [nizOther],
       },
     ]);
     expect(groupBortnye([])).toEqual([]);

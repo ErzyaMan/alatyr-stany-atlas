@@ -102,4 +102,56 @@ describe('StanyBortnyCard', () => {
     expect(html).not.toContain('stany-boundary__anchors');
     expect(html).not.toContain('stany-boundary__geometry');
   });
+
+  it('shows the book-3 groups of the other stans with their group lines and colors', () => {
+    const cases = [
+      {
+        group: 'verkhosursky',
+        color: '#2a9d8f',
+        title: 'Бортной ухожей без названия (д. Сары Бахтина)',
+        entries: ['№ 1'],
+        pages: 'с. 205',
+        village: 'Сары Бахтина',
+        groupLine: 'Бортные ухожья Верхосурского стана (№ 1–47)',
+      },
+      {
+        group: 'verkhalatyrsky',
+        color: '#d97706',
+        title: 'Сурской, Ведялбулак Буланской, Верзебуланской и др. ухожья (д. Порадеева)',
+        entries: ['№ 65'],
+        pages: 'с. 245–246',
+        village: 'Порадеева',
+        groupLine: 'Бортные ухожья Верхолатырского стана (№ 48–65, 67–85)',
+      },
+      {
+        group: 'nizsursky',
+        color: '#c026d3',
+        title: 'Чюкальской ухожей (д. Старая Чюкалы)',
+        entries: ['№ 87'],
+        pages: 'с. 264–265',
+        village: 'Старая Чюкалы',
+        groupLine: 'Бортные ухожья Низсурского стана (прочие, № 86–220)',
+      },
+    ];
+    for (const item of cases) {
+      const html = render({
+        ...RECORD,
+        id: `bort-${item.entries[0].replace('№ ', '')}`,
+        group: item.group,
+        color: item.color,
+        title: item.title,
+        entries: item.entries,
+        pages: item.pages,
+        villageNames: [item.village],
+      });
+      expect(html).toContain(`data-group="${item.group}"`);
+      expect(html).toContain(`--stany-bortny-color:${item.color}`);
+      expect(html).toContain(item.groupLine);
+      expect(html).toContain(item.title);
+      expect(html).toContain(`Деревня: ${item.village}`);
+      expect(html).toContain('Схема по словесному описанию, не архивная межа; площади не определяются');
+      expect(html).not.toContain('stany-boundary__anchors');
+      expect(html).not.toContain('stany-boundary__geometry');
+    }
+  });
 });
