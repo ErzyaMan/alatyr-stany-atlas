@@ -113,6 +113,7 @@ export function boundariesForRevision(
 export const STANY_MEZHII_GROUP_TITLES: Readonly<Record<string, string>> = {
   verkhopyanskaya: 'Верхопьянская мордва (№ 1–33, 32*)',
   verkhoolatyrskaya: 'Верхолатырская мордва (№ 33*–49, 49а, 49а*)',
+  verkhosurskaya: 'Верхосурская мордва (№ 50–110)',
 };
 
 export function mezhiiGroupTitle(group: string): string {

@@ -380,15 +380,17 @@ describe('stany.json contract', () => {
     expect(syr.map((r) => r.year)).toEqual([1624, 1671, 1719, 1745, 1762]);
   });
 
-  it('contains all 44 mezhii of the Verkhopyanskaya and Verkholatyrskaya groups in the 1624-26 layer', () => {
-    expect(DATA.boundaries).toHaveLength(44);
-    expect(new Set(DATA.boundaries.map((b) => b.id)).size).toBe(44);
+  it('contains all 82 mezhii of the Verkhopyanskaya, Verkholatyrskaya and Verkhosurskaya groups in the 1624-26 layer', () => {
+    expect(DATA.boundaries).toHaveLength(82);
+    expect(new Set(DATA.boundaries.map((b) => b.id)).size).toBe(82);
     expect(new Set(DATA.boundaries.map((b) => b.group))).toEqual(
-      new Set(['verkhopyanskaya', 'verkhoolatyrskaya']),
+      new Set(['verkhopyanskaya', 'verkhoolatyrskaya', 'verkhosurskaya']),
     );
-    expect(new Set(DATA.boundaries.map((b) => b.color))).toEqual(new Set(['#8a2f6b', '#1f7a8a']));
-    expect(DATA.boundaries.filter((b) => b.geometry === 'dashed')).toHaveLength(32);
-    expect(DATA.boundaries.filter((b) => b.geometry === 'none')).toHaveLength(12);
+    expect(new Set(DATA.boundaries.map((b) => b.color))).toEqual(
+      new Set(['#8a2f6b', '#1f7a8a', '#b23a48']),
+    );
+    expect(DATA.boundaries.filter((b) => b.geometry === 'dashed')).toHaveLength(46);
+    expect(DATA.boundaries.filter((b) => b.geometry === 'none')).toHaveLength(36);
     expect(DATA.boundaries.filter((b) => b.geometry === 'solid')).toHaveLength(0);
 
     const niz = rev(1624).stany.find((s) => s.id === 'nizsursky')!;
@@ -398,21 +400,24 @@ describe('stany.json contract', () => {
     const verkhLayerNames = new Set(verkh.villages.map((v) => v.name));
     expect(verkhLayerNames.size).toBe(17);
     const verkhNames = new Set([...verkhLayerNames, 'Починок Порамзин', 'Кендя']);
+    const sur = rev(1624).stany.find((s) => s.id === 'verkhosursky')!;
+    const surLayerNames = new Set(sur.villages.map((v) => v.name));
+    expect(surLayerNames.size).toBe(52);
     const statuses = new Set<string>();
     for (const b of DATA.boundaries) {
       const group1 = b.group === 'verkhopyanskaya';
+      const group2 = b.group === 'verkhoolatyrskaya';
       expect(b.revision).toBe('r1624');
-      expect(b.stan).toBe(group1 ? 'nizsursky' : 'verkhalatyrsky');
-      expect(b.group).toBe(group1 ? 'verkhopyanskaya' : 'verkhoolatyrskaya');
-      expect(b.color).toBe(group1 ? '#8a2f6b' : '#1f7a8a');
+      expect(b.stan).toBe(group1 ? 'nizsursky' : group2 ? 'verkhalatyrsky' : 'verkhosursky');
+      expect(b.color).toBe(group1 ? '#8a2f6b' : group2 ? '#1f7a8a' : '#b23a48');
       expect(b.title.trim()).not.toBe('');
-      expect(b.pages).toMatch(/^с\. \d+(–\d+)?$/);
+      expect(b.pages === 'перечень, с. 116' || /^с\. \d+(–\d+)?$/.test(b.pages)).toBe(true);
       expect(b.quote.trim()).not.toBe('');
       expect(b.note.trim()).not.toBe('');
       expect(['средняя', 'низкая']).toContain(b.confidence);
       expect(b.entries.length).toBeGreaterThan(0);
       expect(b.villageNames.length).toBeGreaterThan(0);
-      const names = group1 ? layerNames : verkhNames;
+      const names = group1 ? layerNames : group2 ? verkhNames : surLayerNames;
       for (const name of b.villageNames) {
         expect(names.has(name)).toBe(true);
       }
@@ -466,12 +471,20 @@ describe('stany.json contract', () => {
       '№ 33*',
       '№ 49а',
       '№ 49а*',
+      ...Array.from({ length: 41 }, (_, i) => `№ ${i + 50}`),
+      '№ 100*',
+      '№ 101',
+      '№ 102',
+      '№ 110*',
+      ...Array.from({ length: 7 }, (_, i) => `№ ${i + 103}`),
     ].sort();
-    expect(allEntries).toHaveLength(53);
+    expect(allEntries).toHaveLength(105);
     expect([...allEntries].sort()).toEqual(expectedEntries);
     const allVillageNames = DATA.boundaries.flatMap((b) => b.villageNames);
-    expect(allVillageNames).toHaveLength(53);
-    expect([...allVillageNames].sort()).toEqual([...layerNames, ...verkhNames].sort());
+    expect(allVillageNames).toHaveLength(105);
+    expect([...allVillageNames].sort()).toEqual(
+      [...layerNames, ...verkhNames, ...surLayerNames].sort(),
+    );
 
     const byId = new Map(DATA.boundaries.map((b) => [b.id, b]));
     for (const [id, entries] of [
@@ -524,7 +537,7 @@ describe('stany.json contract', () => {
     });
 
     // Верхолатырская мордва (№ 33*–49, 49а, 49а*): 15 записей, 11 dashed / 4 none.
-    const g2 = DATA.boundaries.slice(29);
+    const g2 = DATA.boundaries.slice(29, 44);
     expect(g2.map((b) => b.id)).toEqual([
       'pichevel', 'lunga', 'novaya-baeva', 'tarkhanova', 'elaeva', 'poradeeva-dubenka',
       'lobaski-ineleya-boltaeva', 'tazhneya', 'poldaseva-papuleva', 'kochkurova',
@@ -775,7 +788,164 @@ describe('stany.json contract', () => {
 
     for (const revision of DATA.revisions) {
       expect(boundariesForRevision(DATA.boundaries, revision.id)).toHaveLength(
-        revision.id === 'r1624' ? 44 : 0,
+        revision.id === 'r1624' ? 82 : 0,
+      );
+    }
+  });
+
+  it('contains the 38 mezhii of the Verkhosurskaya group in the 1624-26 layer', () => {
+    const g3 = DATA.boundaries.slice(44);
+    expect(g3).toHaveLength(38);
+    expect(g3.map((b) => b.id)).toEqual([
+      'staraya-kirzyat', 'naletevo', 'saynina', 'turgakova', 'kobaeva', 'sabancheeva',
+      'olovovy', 'povodimovo', 'ardatovo', 'nogaeva-beremkshino', 'staraya-morga',
+      'chindyanova', 'novoe-syreseva', 'alemesheva', 'mokshazrova', 'momadyshova',
+      'chornovo-poramzy', 'shugurova', 'poyberdina', 'neymany', 'chemakina',
+      'novoe-ardatovo', 'kotyakova', 'staraya-totarova', 'novaya-tatarova',
+      'kobaeva-suchaleeva', 'bosela', 'syreseva-pichevura', 'kergudy', 'mokshazrovskaya',
+      'kulyasov', 'novaya-povodimova', 'pechyuara', 'shichevatova', 'bazhenkova',
+      'yakovlevskaya', 'mamurova', 'ormaneeva',
+    ]);
+    expect(g3.filter((b) => b.geometry === 'dashed')).toHaveLength(14);
+    expect(g3.filter((b) => b.geometry === 'none')).toHaveLength(24);
+    expect(
+      g3.every(
+        (b) => b.group === 'verkhosurskaya' && b.stan === 'verkhosursky' && b.color === '#b23a48',
+      ),
+    ).toBe(true);
+    const allowedSources = new Set([
+      'OSM (современная карта)',
+      'OSM, сопоставление предварительное',
+      'издание 2017 г.; в OSM не найдено',
+    ]);
+    const g3Statuses = new Set<string>();
+    for (const b of g3) {
+      expect(b.quote.trim()).not.toBe('');
+      expect(b.villageNames.length).toBeGreaterThan(0);
+      for (const h of b.hydronyms) {
+        expect(h.source).not.toContain('ПГМ');
+        expect(allowedSources.has(h.source)).toBe(true);
+        g3Statuses.add(h.status);
+      }
+    }
+    expect(g3Statuses).toEqual(new Set(['опознан', 'предположительно', 'не опознан']));
+
+    const byId = new Map(g3.map((b) => [b.id, b]));
+    function hydronym(id: string, oldName: string) {
+      const found = byId.get(id)?.hydronyms.find((h) => h.old === oldName);
+      expect(found, `${id}: ${oldName}`).toBeDefined();
+      return found!;
+    }
+
+    // № 50 Старая Кирзять — без собственной межи, Ошня предположительно Ашня.
+    const sk = byId.get('staraya-kirzyat')!;
+    expect(sk.pages).toBe('с. 161–162');
+    expect(sk.title).toBe('Старая Кирзять');
+    expect(sk.geometry).toBe('none');
+    expect(sk.anchors).toEqual([]);
+    expect(sk.polygons).toEqual([]);
+    expect(sk.quote).toBe(
+      'Деревня Старая Кирзять, на речке на Ошне, Кельдюшевсково беляка, а в ней мордва',
+    );
+    expect(hydronym('staraya-kirzyat', 'Ошня')).toMatchObject({
+      modern: 'Ашня',
+      status: 'предположительно',
+      source: 'OSM, сопоставление предварительное',
+    });
+    expect(sk.note.endsWith('Контур не строится.')).toBe(true);
+
+    // № 51 Налетево — межа есть, но надёжных опор для контура нет.
+    const nal = byId.get('naletevo')!;
+    expect(nal.geometry).toBe('none');
+    expect(nal.quote.startsWith('А межа налетевской мордвы земле от речки от Ашны')).toBe(true);
+    expect(nal.note).toContain('Налитово');
+    expect(nal.note.endsWith('Контур не строится.')).toBe(true);
+    expect(hydronym('naletevo', 'Ашня (Ошня)')).toMatchObject({
+      modern: 'Ашня',
+      status: 'опознан',
+    });
+
+    // № 52 Сайнина — Сайнино exact, Большая Порамза предположительно Промза.
+    const say = byId.get('saynina')!;
+    expect(say.entries).toEqual(['№ 52']);
+    expect(say.title).toBe('Сайнина, Кирдяпина тож');
+    expect(say.geometry).toBe('dashed');
+    expect(say.confidence).toBe('средняя');
+    expect(say.polygons[0]).toHaveLength(8);
+    expect(say.anchors.map((a) => a.name).sort()).toEqual(['Порамза', 'Сайнина']);
+    expect(hydronym('saynina', 'Большая Порамза')).toMatchObject({
+      modern: 'Промза',
+      status: 'предположительно',
+    });
+    expect(say.note.endsWith('Контур условный (пунктир), не архивная межа.')).toBe(true);
+
+    // № 59+60 Ногаева и Беремкшино — общая межа под № 60, контур не строится.
+    const nb = byId.get('nogaeva-beremkshino')!;
+    expect(nb.entries).toEqual(['№ 59', '№ 60']);
+    expect(nb.title).toBe('Ногаева, Чюлпаново тож, и Беремкшино');
+    expect(nb.villageNames).toEqual(['Ногаева, Чюлпаново тож', 'Беремкшино']);
+    expect(nb.geometry).toBe('none');
+    expect(nb.quote.startsWith('А межа деревни Ногаевы и выставкам')).toBe(true);
+    expect(nb.note).toContain('напечатана под № 60');
+    expect(nb.note.endsWith('Контур не строится.')).toBe(true);
+
+    // № 76–82 Чемакина и выставки — общая межа под № 81; 7 деревень, 13 гидронимов.
+    const che = byId.get('chemakina')!;
+    expect(che.entries).toEqual(['№ 76', '№ 77', '№ 78', '№ 79', '№ 80', '№ 81', '№ 82']);
+    expect(che.title).toBe(
+      'Чемакина, Комарко, Чендаева, Полатово, Арыково, Велмисев и Новое Комарки',
+    );
+    expect(che.geometry).toBe('dashed');
+    expect(che.confidence).toBe('низкая');
+    expect(che.polygons[0]).toHaveLength(21);
+    expect(che.hydronyms).toHaveLength(13);
+    expect(hydronym('chemakina', 'Сура')).toMatchObject({ modern: 'Сура', status: 'опознан' });
+    expect(hydronym('chemakina', 'Малая Сура')).toMatchObject({
+      modern: 'Сура',
+      status: 'предположительно',
+    });
+    expect(hydronym('chemakina', 'Крондошаша').status).toBe('не опознан');
+    expect(che.note.endsWith('Контур условный (пунктир), не архивная межа.')).toBe(true);
+
+    // № 100*+101 Кергуды и Новые Кергуды — общая межа под № 101, контур расширен на ЮВ.
+    const ker = byId.get('kergudy')!;
+    expect(ker.entries).toEqual(['№ 100*', '№ 101']);
+    expect(ker.title).toBe('Кергуды и Новые Кергуды');
+    expect(ker.geometry).toBe('dashed');
+    expect(ker.polygons[0]).toEqual([
+      [45.748, 54.211], [45.754, 54.223], [45.772, 54.230], [45.792, 54.228],
+      [45.810, 54.206], [45.803, 54.195], [45.790, 54.193], [45.778, 54.195],
+      [45.764, 54.198], [45.750, 54.203],
+    ]);
+    expect(ker.anchors.map((a) => a.name).sort()).toEqual([
+      'Кергуды (Новые Кергуды)',
+      'Кша',
+      'Семилейка',
+    ]);
+    expect(hydronym('kergudy', 'Семилейка')).toMatchObject({
+      modern: 'Семилейка',
+      status: 'опознан',
+    });
+    expect(ker.note.endsWith('Контур условный (пунктир), не архивная межа.')).toBe(true);
+
+    // № 103–109 — только перечень отсутствующих деревень (с. 116), без статей и меж.
+    const perechen = [
+      'novaya-povodimova', 'pechyuara', 'shichevatova', 'bazhenkova',
+      'yakovlevskaya', 'mamurova', 'ormaneeva',
+    ];
+    expect(perechen.map((id) => byId.get(id)!.pages)).toEqual(
+      Array(7).fill('перечень, с. 116'),
+    );
+    expect(byId.get('novaya-povodimova')!.quote).toBe('103. Новая Поводимова');
+    expect(byId.get('ormaneeva')!.entries).toEqual(['№ 109']);
+    for (const id of perechen) {
+      const rec = byId.get(id)!;
+      expect(rec.geometry).toBe('none');
+      expect(rec.anchors).toEqual([]);
+      expect(rec.polygons).toEqual([]);
+      expect(rec.quote.trim()).not.toBe('');
+      expect(rec.note).toBe(
+        'В перечне отсутствующих деревень (с. 116) без статьи и межи. Контур не строится.',
       );
     }
   });
@@ -1081,7 +1251,7 @@ describe('stany.json contract', () => {
   it('attaches common bortnye uhozhya quotes only to the two borders', () => {
     const withCommon = DATA.boundaries.filter((b) => b.common !== undefined);
     expect(withCommon.map((b) => b.id)).toEqual(['nizhnyaya', 'syreseva-tulupova']);
-    expect(DATA.boundaries.filter((b) => b.common === undefined)).toHaveLength(42);
+    expect(DATA.boundaries.filter((b) => b.common === undefined)).toHaveLength(80);
     for (const boundary of withCommon) {
       const quotes = boundary.common!.quotes;
       expect(quotes.map((q) => q.entry)).toEqual(['№ 159', '№ 167', '№ 168']);

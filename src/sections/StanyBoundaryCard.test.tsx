@@ -62,6 +62,11 @@ describe('StanyBoundaryCard', () => {
     expect(html).toContain('Верхолатырская мордва (№ 33*–49, 49а, 49а*)');
   });
 
+  it('shows the Verkhosurskaya division title for its boundaries', () => {
+    const html = render({ ...DASHED, group: 'verkhosurskaya', color: '#b23a48' });
+    expect(html).toContain('Верхосурская мордва (№ 50–110)');
+  });
+
   it('keeps the card for records without a contour and explains why it is not drawn', () => {
     const html = render(NO_CONTOUR);
     expect(html).toContain('data-geometry="none"');

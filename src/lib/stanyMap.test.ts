@@ -724,10 +724,12 @@ describe('settlement helpers', () => {
     expect(STANY_MEZHII_GROUP_TITLES.verkhoolatyrskaya).toBe(
       'Верхолатырская мордва (№ 33*–49, 49а, 49а*)',
     );
+    expect(STANY_MEZHII_GROUP_TITLES.verkhosurskaya).toBe('Верхосурская мордва (№ 50–110)');
     expect(mezhiiGroupTitle('verkhopyanskaya')).toBe('Верхопьянская мордва (№ 1–33, 32*)');
     expect(mezhiiGroupTitle('verkhoolatyrskaya')).toBe(
       'Верхолатырская мордва (№ 33*–49, 49а, 49а*)',
     );
+    expect(mezhiiGroupTitle('verkhosurskaya')).toBe('Верхосурская мордва (№ 50–110)');
     expect(mezhiiGroupTitle('unknown')).toBe('unknown');
 
     expect(helperModule.hasBoundaryGeometry(base)).toBe(true);
