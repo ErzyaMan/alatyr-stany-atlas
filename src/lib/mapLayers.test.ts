@@ -45,9 +45,9 @@ function layer(id: string, key = '', baseUrl?: string) {
 }
 
 describe('mapLayers', () => {
-  it('offers OSM, topo, satellite and Mende without configuration', () => {
+  it('offers OSM, topo, satellite, Mende and PGM without configuration', () => {
     const layers = availableMapLayers();
-    expect(layers.map((item) => item.id)).toEqual(['osm', 'topo', 'satellite', 'mende']);
+    expect(layers.map((item) => item.id)).toEqual(['osm', 'topo', 'satellite', 'mende', 'pgm']);
     expect(layers[0].attribution).toBe('© OpenStreetMap contributors');
     expect(layers[0].tileUrl(10, 20, 5)).toBe('https://tile.openstreetmap.org/5/10/20.png');
     expect(layers[1].tileUrl(10, 20, 5)).toMatch(/^https:\/\/[abc]\.tile\.opentopomap\.org\/5\/10\/20\.png$/);
@@ -56,12 +56,13 @@ describe('mapLayers', () => {
     );
   });
 
-  it('offers Mende after satellite and before Yandex with AVIF and WebP tiles', () => {
+  it('offers Mende and PGM after satellite and before Yandex with AVIF and WebP tiles', () => {
     expect(availableMapLayers('key').map((item) => item.id)).toEqual([
       'osm',
       'topo',
       'satellite',
       'mende',
+      'pgm',
       'yandex',
     ]);
     const mende = layer('mende');
@@ -83,6 +84,75 @@ describe('mapLayers', () => {
       'https://example.test/app/stany/mende/5/10/20.avif',
     );
     expect(layer('osm').fallbackTileUrl).toBeUndefined();
+  });
+
+  it('offers PGM after Mende and before Yandex with AVIF and WebP tiles', () => {
+    const pgm = layer('pgm');
+    expect(pgm.label).toBe('ПГМ');
+    expect(pgm.title).toBe('Планы генерального межевания 1805–1809 гг.');
+    expect(pgm.attribution).toBe(
+      'Планы генерального межевания 1805–1809 гг. · © OpenStreetMap contributors',
+    );
+    expect(pgm.attributionUrl).toBe('https://www.openstreetmap.org/copyright');
+    expect(pgm.maxZoom).toBe(13);
+    expect(pgm.yandex).toBeUndefined();
+    expect(pgm.tileUrl(10, 20, 5)).toBe('./stany/pgm/5/10/20.avif');
+    expect(pgm.fallbackTileUrl?.(10, 20, 5)).toBe('./stany/pgm/5/10/20.webp');
+    expect(layer('pgm', '', '/atlas/').tileUrl(10, 20, 5)).toBe('/atlas/stany/pgm/5/10/20.avif');
+    expect(layer('pgm', '', '/atlas/').fallbackTileUrl?.(10, 20, 5)).toBe(
+      '/atlas/stany/pgm/5/10/20.webp',
+    );
+    expect(layer('pgm', '', '/atlas').tileUrl(10, 20, 5)).toBe('/atlas/stany/pgm/5/10/20.avif');
+    expect(layer('pgm', '', '/atlas').fallbackTileUrl?.(10, 20, 5)).toBe(
+      '/atlas/stany/pgm/5/10/20.webp',
+    );
+    expect(layer('pgm', '', 'https://example.test/app/').tileUrl(10, 20, 5)).toBe(
+      'https://example.test/app/stany/pgm/5/10/20.avif',
+    );
+    expect(layer('pgm', '', 'https://example.test/app/').fallbackTileUrl?.(10, 20, 5)).toBe(
+      'https://example.test/app/stany/pgm/5/10/20.webp',
+    );
+  });
+
+  it('picks zooms for PGM and emits pgm tile keys with WebP fallback', () => {
+    const pgm = layer('pgm');
+    expect(pickTileZoom(BACKDROP, pgm, 390)).toBe(8);
+    expect(pickTileZoom(BACKDROP, pgm, DESKTOP_SHEET.width)).toBe(9);
+    expect(pickTileZoom(BACKDROP, pgm, DESKTOP_SHEET.width, 1000)).toBe(13);
+    const tiles = visibleTiles({
+      backdrop: BACKDROP,
+      layer: pgm,
+      frameWidth: DESKTOP_FRAME.width,
+      frameHeight: DESKTOP_FRAME.height,
+      sheetWidth: DESKTOP_SHEET.width,
+      sheetHeight: DESKTOP_SHEET.height,
+    });
+    expect(tiles).toHaveLength(30);
+    expect(tiles[0]).toMatchObject({
+      x: 319,
+      y: 159,
+      z: 9,
+      key: 'pgm:9:319:159',
+      url: './stany/pgm/9/319/159.avif',
+      fallbackUrl: './stany/pgm/9/319/159.webp',
+    });
+    expect(
+      tiles.every((tile) => tile.url.endsWith('.avif') && tile.fallbackUrl?.endsWith('.webp')),
+    ).toBe(true);
+    expect(tileAttemptUrl(tiles[0], 1)).toBe('./stany/pgm/9/319/159.webp');
+    const phone = visibleTiles({
+      backdrop: BACKDROP,
+      layer: pgm,
+      frameWidth: 390,
+      frameHeight: 844,
+      sheetWidth: 390,
+      sheetHeight: (390 * BACKDROP.height) / BACKDROP.width,
+    });
+    expect(phone.length).toBeGreaterThan(0);
+    expect(phone.every((tile) => tile.z === 8)).toBe(true);
+    expect(phone[0].key).toBe('pgm:8:159:79');
+    expect(phone[0].url).toBe('./stany/pgm/8/159/79.avif');
+    expect(phone[0].fallbackUrl).toBe('./stany/pgm/8/159/79.webp');
   });
 
   it('picks phone and desktop zooms for Mende and emits AVIF with WebP fallback URLs', () => {

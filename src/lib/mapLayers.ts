@@ -1,6 +1,6 @@
 import type { StanyBackdrop } from '../types';
 
-export type MapLayerId = 'osm' | 'topo' | 'satellite' | 'mende' | 'yandex';
+export type MapLayerId = 'osm' | 'topo' | 'satellite' | 'mende' | 'pgm' | 'yandex';
 
 /** Pan/zoom state of the map sheet in CSS pixels, as returned by mapView.ts. */
 export interface MapViewTransform {
@@ -113,9 +113,9 @@ function joinBaseUrl(baseUrl: string): string {
 }
 
 /**
- * Base layers available without extra build configuration. The Mende layer is
- * served from the atlas's own tile tree under `baseUrl` (AVIF with a WebP
- * fallback). The Yandex layer is appended only when a Tiles API key is
+ * Base layers available without extra build configuration. The Mende and PGM
+ * layers are served from the atlas's own tile tree under `baseUrl` (AVIF with
+ * a WebP fallback). The Yandex layer is appended only when a Tiles API key is
  * supplied: the free Tiles API forbids saving tiles, so it has to be loaded
  * live with a key and the Yandex logo.
  */
@@ -123,7 +123,9 @@ export function availableMapLayers(
   yandexTilesKey?: string | null,
   baseUrl = './',
 ): MapLayer[] {
-  const tileBase = `${joinBaseUrl(baseUrl)}stany/mende`;
+  const stanyBase = `${joinBaseUrl(baseUrl)}stany`;
+  const mendeBase = `${stanyBase}/mende`;
+  const pgmBase = `${stanyBase}/pgm`;
   const layers: MapLayer[] = [
     {
       id: 'osm',
@@ -165,8 +167,18 @@ export function availableMapLayers(
       attribution: 'Карта Менде 1859–1861 гг. · © OpenStreetMap contributors',
       attributionUrl: 'https://www.openstreetmap.org/copyright',
       maxZoom: 13,
-      tileUrl: (x, y, z) => `${tileBase}/${z}/${x}/${y}.avif`,
-      fallbackTileUrl: (x, y, z) => `${tileBase}/${z}/${x}/${y}.webp`,
+      tileUrl: (x, y, z) => `${mendeBase}/${z}/${x}/${y}.avif`,
+      fallbackTileUrl: (x, y, z) => `${mendeBase}/${z}/${x}/${y}.webp`,
+    },
+    {
+      id: 'pgm',
+      label: 'ПГМ',
+      title: 'Планы генерального межевания 1805–1809 гг.',
+      attribution: 'Планы генерального межевания 1805–1809 гг. · © OpenStreetMap contributors',
+      attributionUrl: 'https://www.openstreetmap.org/copyright',
+      maxZoom: 13,
+      tileUrl: (x, y, z) => `${pgmBase}/${z}/${x}/${y}.avif`,
+      fallbackTileUrl: (x, y, z) => `${pgmBase}/${z}/${x}/${y}.webp`,
     },
   ];
   const key = (yandexTilesKey ?? '').trim();

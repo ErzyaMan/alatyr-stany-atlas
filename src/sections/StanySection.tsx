@@ -182,7 +182,7 @@ export function StanySection() {
   );
   const [layerId, setLayerId] = useState<MapLayerId>('osm');
   const activeLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
-  const mendeActive = activeLayer.id === 'mende';
+  const ownTilesActive = activeLayer.id === 'mende' || activeLayer.id === 'pgm';
   const [failedTiles, setFailedTiles] = useState<ReadonlySet<string>>(() => new Set());
   const [tileAttempts, setTileAttempts] = useState<Readonly<Record<string, number>>>({});
   const [tiles, setTiles] = useState<VisibleTile[]>([]);
@@ -669,7 +669,7 @@ export function StanySection() {
   // A failed tile gets a few delayed retries (a burst can hit the provider's
   // rate limit, e.g. HTTP 429 from the free Yandex Tiles API) before the key
   // is marked failed and the saved OSM snapshot is declared the fallback.
-  // A layer with a fallback format (Mende: AVIF → WebP) switches to it
+  // A layer with a fallback format (Mende, PGM: AVIF → WebP) switches to it
   // immediately and only then backs off.
   const onTileError = (key: string, attempt: number, hasFallback: boolean) => {
     if (retryTimersRef.current.has(key)) {
@@ -1149,11 +1149,12 @@ export function StanySection() {
         )
       : null;
   const attributionHref = fallbackVisible ? OSM_COPYRIGHT_URL : activeLayer.attributionUrl;
-  // Mende tiles already credit OpenStreetMap (OSM stays visible under the
-  // transparent parts), so a partial tile failure must not repeat the credit.
+  // Basemap layers with own tiles (Mende, PGM) already credit OpenStreetMap
+  // (OSM stays visible under the transparent parts), so a partial tile failure
+  // must not repeat the credit.
   const attributionText = fallbackVisible
     ? backdrop.attribution
-    : mendeActive || failedVisible === 0
+    : ownTilesActive || failedVisible === 0
       ? activeLayer.attribution
       : `${activeLayer.attribution} · ${backdrop.attribution}`;
 
@@ -1228,7 +1229,7 @@ export function StanySection() {
                     className="stany-map__basemap"
                     data-layer={activeLayer.id}
                     aria-hidden="true"
-                    style={{ opacity: mendeActive ? 1 : BACKDROP_OPACITY }}
+                    style={{ opacity: ownTilesActive ? 1 : BACKDROP_OPACITY }}
                   >
                     <img
                       className="stany-map__fallback"
