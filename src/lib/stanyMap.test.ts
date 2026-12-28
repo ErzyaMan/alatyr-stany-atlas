@@ -24,6 +24,7 @@ import {
   filterSettlementRecords,
   findStanAt,
   formatAreaKm2,
+  groupBortnye,
   hasSharedGeometry,
   isPlaced,
   markerUnit,
@@ -790,7 +791,36 @@ describe('settlement helpers', () => {
     expect(bortnyeForRevision(null, 'r1624')).toEqual([]);
     expect(STANY_BORTNYE_GROUP_TITLES.syresi).toBe('Бортные ухожья Сыресей (№ 158–162, 181)');
     expect(bortnyeGroupTitle('syresi')).toBe('Бортные ухожья Сыресей (№ 158–162, 181)');
+    expect(STANY_BORTNYE_GROUP_TITLES.napolnoye).toBe(
+      'Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)',
+    );
+    expect(bortnyeGroupTitle('napolnoye')).toBe(
+      'Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)',
+    );
     expect(bortnyeGroupTitle('unknown')).toBe('unknown');
+    const nap: StanyBortny = {
+      ...bortny,
+      id: 'bort-166',
+      group: 'napolnoye',
+      color: '#6b7a1f',
+      villageNames: ['Нижняя'],
+    };
+    const nap2: StanyBortny = { ...nap, id: 'bort-167' };
+    expect(groupBortnye([bortny, nap, other, nap2])).toEqual([
+      {
+        id: 'syresi',
+        title: 'Бортные ухожья Сыресей (№ 158–162, 181)',
+        color: '#8a5a2b',
+        records: [bortny, other],
+      },
+      {
+        id: 'napolnoye',
+        title: 'Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)',
+        color: '#6b7a1f',
+        records: [nap, nap2],
+      },
+    ]);
+    expect(groupBortnye([])).toEqual([]);
   });
 
   it('filters marks by revision', () => {

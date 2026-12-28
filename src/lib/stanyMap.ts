@@ -175,6 +175,7 @@ export function uyezdsForRevision(
 /** Titles of the groups of bortnye uhozhya records. */
 export const STANY_BORTNYE_GROUP_TITLES: Readonly<Record<string, string>> = {
   syresi: 'Бортные ухожья Сыресей (№ 158–162, 181)',
+  napolnoye: 'Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)',
 };
 
 export function bortnyeGroupTitle(group: string): string {
@@ -190,6 +191,32 @@ export function bortnyeForRevision(
     return [];
   }
   return bortnye.filter((record) => record.revision === revisionId);
+}
+
+export interface BortnyeGroup {
+  id: string;
+  title: string;
+  color: string;
+  records: StanyBortny[];
+}
+
+/** Groups bortnye uhozhya by their village group, keeping first-seen group and record order. */
+export function groupBortnye(bortnye: ReadonlyArray<StanyBortny>): BortnyeGroup[] {
+  const groups = new Map<string, BortnyeGroup>();
+  for (const record of bortnye) {
+    const existing = groups.get(record.group);
+    if (existing !== undefined) {
+      existing.records.push(record);
+      continue;
+    }
+    groups.set(record.group, {
+      id: record.group,
+      title: bortnyeGroupTitle(record.group),
+      color: record.color,
+      records: [record],
+    });
+  }
+  return [...groups.values()];
 }
 
 /** Point marks of one revision; missing layers are treated as empty. */

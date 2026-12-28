@@ -50,7 +50,7 @@ import {
   STANY_STATUS_LABELS,
   boundariesForRevision,
   bortnyeForRevision,
-  bortnyeGroupTitle,
+  groupBortnye,
   groupBoundaries,
   hasBoundaryGeometry,
   hasSharedGeometry,
@@ -1107,6 +1107,7 @@ export function StanySection() {
   const visibleUyezds = revision.id === 'r1624' && showUyezd ? uyezds : [];
   const selectedUyezd = visibleUyezds.find((uyezd) => uyezd.id === selectedUyezdId) ?? null;
   const bortnye = bortnyeForRevision(data.bortnye, revision.id);
+  const bortnyeGroups = groupBortnye(bortnye);
   const visibleBortnye = revision.id === 'r1624' && showBortnye ? bortnye : [];
   const selectedBortny =
     visibleBortnye.find((record) => record.id === selectedBortnyId) ?? null;
@@ -1842,7 +1843,7 @@ export function StanySection() {
                   onClick={toggleBortnye}
                 >
                   <span className="stany-bortnye-toggle__swatch" aria-hidden="true" />
-                  Бортные ухожья Сыресей, 1624–26 ({bortnye.length})
+                  Бортные ухожья Сыресей и Напольного, 1624–26 ({bortnye.length})
                 </button>
               )}
 
@@ -1931,51 +1932,54 @@ export function StanySection() {
               {revision.id === 'r1624' && showBortnye && bortnye.length > 0 && (
                 <details className="stany-bortnye-list">
                   <summary className="stany-bortnye-list__summary">
-                    Список бортных ухожьев Сыресей ({bortnye.length})
+                    Список бортных ухожьев ({bortnye.length})
                   </summary>
                   <div className="stany-bortnye-list__body">
-                    <section
-                      className="stany-bortnye-list__group"
-                      aria-label={bortnyeGroupTitle(bortnye[0].group)}
-                    >
-                      <h4 className="stany-bortnye-list__group-title">
-                        <span
-                          className="stany-bortnye-list__group-swatch"
-                          style={{ background: bortnye[0].color }}
-                          aria-hidden="true"
-                        />
-                        {bortnyeGroupTitle(bortnye[0].group)}
-                        <span className="stany-bortnye-list__group-count">
-                          {bortnye.length}
-                        </span>
-                      </h4>
-                      <div className="stany-bortnye-list__chips">
-                        {bortnye.map((record) => {
-                          const active = selectedBortnyId === record.id;
-                          return (
-                            <button
-                              key={record.id}
-                              type="button"
-                              className={`stany-bortnye-chip${active ? ' is-selected' : ''}`}
-                              style={
-                                { '--stany-bortny-color': record.color } as CSSProperties
-                              }
-                              aria-pressed={active}
-                              title={record.uhozhya.join(' · ')}
-                              onClick={() => selectBortny(record)}
-                            >
-                              <span className="stany-bortnye-chip__mark" aria-hidden="true" />
-                              <span className="stany-bortnye-chip__text">
-                                <span className="stany-bortnye-chip__name">{record.title}</span>
-                                <span className="stany-bortnye-chip__meta">
-                                  {record.entries.join(' · ')} · {record.pages}
+                    {bortnyeGroups.map((group) => (
+                      <section
+                        key={group.id}
+                        className="stany-bortnye-list__group"
+                        aria-label={group.title}
+                      >
+                        <h4 className="stany-bortnye-list__group-title">
+                          <span
+                            className="stany-bortnye-list__group-swatch"
+                            style={{ background: group.color }}
+                            aria-hidden="true"
+                          />
+                          {group.title}
+                          <span className="stany-bortnye-list__group-count">
+                            {group.records.length}
+                          </span>
+                        </h4>
+                        <div className="stany-bortnye-list__chips">
+                          {group.records.map((record) => {
+                            const active = selectedBortnyId === record.id;
+                            return (
+                              <button
+                                key={record.id}
+                                type="button"
+                                className={`stany-bortnye-chip${active ? ' is-selected' : ''}`}
+                                style={
+                                  { '--stany-bortny-color': record.color } as CSSProperties
+                                }
+                                aria-pressed={active}
+                                title={record.uhozhya.join(' · ')}
+                                onClick={() => selectBortny(record)}
+                              >
+                                <span className="stany-bortnye-chip__mark" aria-hidden="true" />
+                                <span className="stany-bortnye-chip__text">
+                                  <span className="stany-bortnye-chip__name">{record.title}</span>
+                                  <span className="stany-bortnye-chip__meta">
+                                    {record.entries.join(' · ')} · {record.pages}
+                                  </span>
                                 </span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </section>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    ))}
                   </div>
                 </details>
               )}
@@ -2182,6 +2186,12 @@ export function StanySection() {
                   <p>
                     Бортные ухожья Сыресей — схема по словесному описанию писцовой книги 1624–26 гг.,
                     не архивная межа; площади не определяются.
+                  </p>
+                )}
+                {revision.id === 'r1624' && (
+                  <p>
+                    Бортные ухожья Напольного (Нижней) — схема по словесному описанию писцовой книги
+                    1624–26 гг., не архивная межа; площади не определяются.
                   </p>
                 )}
                 {revision.id === 'r1624' && (

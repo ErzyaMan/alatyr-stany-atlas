@@ -990,8 +990,8 @@ describe('stany.json contract', () => {
     }
   });
 
-  it('contains the six bortnye uhozhya records of Syresi without invented geometry or areas', () => {
-    expect(DATA.bortnye).toHaveLength(6);
+  it('contains the ten bortnye uhozhya records of Syresi and Napolnoye without invented geometry or areas', () => {
+    expect(DATA.bortnye).toHaveLength(10);
     expect(DATA.bortnye.map((b) => b.id)).toEqual([
       'bort-158',
       'bort-159',
@@ -999,6 +999,10 @@ describe('stany.json contract', () => {
       'bort-161',
       'bort-162',
       'bort-181',
+      'bort-166',
+      'bort-167',
+      'bort-168',
+      'bort-219',
     ]);
     expect(DATA.bortnye.map((b) => b.entries)).toEqual([
       ['№ 158'],
@@ -1007,6 +1011,10 @@ describe('stany.json contract', () => {
       ['№ 161'],
       ['№ 162'],
       ['№ 181'],
+      ['№ 166'],
+      ['№ 167'],
+      ['№ 168'],
+      ['№ 219'],
     ]);
     expect(DATA.bortnye.map((b) => b.pages)).toEqual([
       'с. 316–317',
@@ -1015,6 +1023,34 @@ describe('stany.json contract', () => {
       'с. 318–319',
       'с. 319–320',
       'с. 333',
+      'с. 323–324',
+      'с. 324',
+      'с. 324–325',
+      'с. 349–350',
+    ]);
+    expect(DATA.bortnye.map((b) => b.group)).toEqual([
+      'syresi',
+      'syresi',
+      'syresi',
+      'syresi',
+      'syresi',
+      'syresi',
+      'napolnoye',
+      'napolnoye',
+      'napolnoye',
+      'napolnoye',
+    ]);
+    expect(DATA.bortnye.map((b) => b.color)).toEqual([
+      '#8a5a2b',
+      '#8a5a2b',
+      '#8a5a2b',
+      '#8a5a2b',
+      '#8a5a2b',
+      '#8a5a2b',
+      '#6b7a1f',
+      '#6b7a1f',
+      '#6b7a1f',
+      '#6b7a1f',
     ]);
 
     const niz = rev(1624).stany.find((s) => s.id === 'nizsursky')!;
@@ -1023,16 +1059,12 @@ describe('stany.json contract', () => {
     for (const b of DATA.bortnye) {
       expect(b.revision).toBe('r1624');
       expect(b.stan).toBe('nizsursky');
-      expect(b.group).toBe('syresi');
-      expect(b.color).toBe('#8a5a2b');
       expect(b.title.trim()).not.toBe('');
       expect(b.quote.trim().length).toBeGreaterThan(100);
-      expect(b.quote).not.toMatch(/Мордовский фронтир|Книги письма и меры/);
+      expect(b.quote).not.toMatch(/Мордовский фронтир|Книги письма и меры|PDFPAGE/);
       expect(b.quote).not.toContain('\n');
-      expect(b.note).toContain('Пиняев');
-      expect(b.note).toContain('Сыресева');
       expect(b.note).toContain('Контур и площадь не определяются');
-      expect(b.villageNames).toEqual(['Сыресева, а Тулупова тож']);
+      expect(b.villageNames).toHaveLength(1);
       for (const name of b.villageNames) {
         expect(layerNames.has(name)).toBe(true);
       }
@@ -1059,6 +1091,19 @@ describe('stany.json contract', () => {
       }
     }
     expect(statuses).toEqual(new Set(['опознан', 'предположительно', 'не опознан']));
+    for (const b of DATA.bortnye.filter((x) => x.group === 'syresi')) {
+      expect(b.note).toContain('Пиняев');
+      expect(b.note).toContain('Сыресева');
+      expect(b.villageNames).toEqual(['Сыресева, а Тулупова тож']);
+    }
+    for (const b of DATA.bortnye.filter((x) => x.group === 'napolnoye')) {
+      expect(b.villageNames).toEqual(['Нижняя']);
+      expect(b.note).not.toContain('Пиняев');
+      expect(b.note).not.toContain('ПГМ');
+      for (const h of b.hydronyms) {
+        expect(h.source).not.toContain('ПГМ');
+      }
+    }
 
     const byId = new Map(DATA.bortnye.map((b) => [b.id, b]));
     function hydronym(id: string, oldName: string) {
@@ -1096,9 +1141,113 @@ describe('stany.json contract', () => {
       status: 'не опознан',
     });
 
+    expect(byId.get('bort-166')?.title).toBe('Тешнярской ухожей вверх Суры (д. Нижняя)');
+    expect(byId.get('bort-166')?.uhozhya).toEqual(['Тешнярской']);
+    expect(byId.get('bort-166')?.holders).toEqual([
+      'Пахмус',
+      'Чамзя',
+      'Поведей Мелзин с детьми',
+      'Тинкай Аленин',
+    ]);
+    expect(hydronym('bort-166', 'Сура')).toMatchObject({ modern: 'Сура', status: 'опознан' });
+    expect(hydronym('bort-166', 'Ольховка (Елховка, Олховка)')).toMatchObject({
+      modern: 'Елховка',
+      status: 'предположительно',
+    });
+    expect(hydronym('bort-166', 'Тешняря (Тешнеря, Тешнерей)')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(hydronym('bort-166', 'Кубатебя')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(byId.get('bort-167')?.title).toBe('Ухожей без названия (д. Нижняя)');
+    expect(byId.get('bort-167')?.uhozhya).toEqual(['Без названия']);
+    expect(byId.get('bort-167')?.holders).toEqual([
+      'Токтамыш Козанчеев',
+      'Седной Чювашов',
+      'Пуресь Тонгаев',
+      'Худяк Сюктасев',
+    ]);
+    expect(byId.get('bort-167')?.note).toContain('название ухожья в источнике не указано');
+    expect(hydronym('bort-167', 'Киша (устье Киши)')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(hydronym('bort-167', 'Ракстрежня (Ракстрень, Ракстрезни)')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(byId.get('bort-168')?.title).toBe(
+      'Пиядемской, Вяжинской, Нусинской, Сатмабаламской и Коршанской ухожья (д. Нижняя)',
+    );
+    expect(byId.get('bort-168')?.uhozhya).toEqual([
+      'Пиядемской',
+      'Вяжинской',
+      'Нусинской',
+      'Сатмабаламской',
+      'Коршанской',
+    ]);
+    expect(byId.get('bort-168')?.holders).toHaveLength(10);
+    expect(byId.get('bort-168')?.holders).toContain('Орнай Учесев');
+    expect(byId.get('bort-168')?.holders).toContain('Пиняш Волгушев');
+    expect(hydronym('bort-168', 'Качерма')).toMatchObject({
+      modern: 'Качерма',
+      status: 'опознан',
+    });
+    expect(hydronym('bort-168', 'Нуя')).toMatchObject({ modern: 'Нуя', status: 'опознан' });
+    expect(hydronym('bort-168', 'Саля (Сали)')).toMatchObject({
+      modern: 'Саля',
+      status: 'опознан',
+    });
+    expect(hydronym('bort-168', 'Кали (Каля)')).toMatchObject({
+      modern: 'Каля',
+      status: 'опознан',
+    });
+    expect(hydronym('bort-168', 'Ольховка (Елховка, Олховка)')).toMatchObject({
+      modern: 'Елховка',
+      status: 'предположительно',
+    });
+    expect(hydronym('bort-168', 'Вяжня')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(hydronym('bort-168', 'Белая речка')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(hydronym('bort-168', 'Киша (Киши, Кша)')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(hydronym('bort-168', 'Свиная гора')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(byId.get('bort-168')?.hydronyms.some((h) => h.old === 'Белое озеро')).toBe(false);
+    expect(byId.get('bort-219')?.title).toBe(
+      'Пораспичельской ухожей (д. Нижняя и д. Кирдяева)',
+    );
+    expect(byId.get('bort-219')?.uhozhya).toEqual(['Пораспичельской']);
+    expect(byId.get('bort-219')?.holders).toEqual([
+      'Тумак Келцатов — д. Нижняя',
+      'Тиняйко Тогаев — д. Нижняя',
+      'Бошай Кирдяев — д. Кирдяева',
+    ]);
+    expect(byId.get('bort-219')?.note).toContain('Кирдяев');
+    expect(hydronym('bort-219', 'Темрезян (Темрезань)')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+    expect(hydronym('bort-219', 'Белая Бордова')).toMatchObject({
+      modern: 'не опознан',
+      status: 'не опознан',
+    });
+
     for (const revision of DATA.revisions) {
       expect(bortnyeForRevision(DATA.bortnye, revision.id)).toHaveLength(
-        revision.id === 'r1624' ? 6 : 0,
+        revision.id === 'r1624' ? 10 : 0,
       );
     }
   });

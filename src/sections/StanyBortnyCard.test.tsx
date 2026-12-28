@@ -77,4 +77,29 @@ describe('StanyBortnyCard', () => {
     expect(html).toContain('«Деревни Тулуповы за Тимофеем Коротаевым…»');
     expect(html).toContain('aria-label="Закрыть карточку бортного ухожья"');
   });
+
+  it('shows the Napolnoye group line, village and group color for a Napolnoye record', () => {
+    const html = render({
+      ...RECORD,
+      id: 'bort-167',
+      group: 'napolnoye',
+      color: '#6b7a1f',
+      title: 'Ухожей без названия (д. Нижняя)',
+      entries: ['№ 167'],
+      pages: 'с. 324',
+      villageNames: ['Нижняя'],
+      holders: ['Токтамыш Козанчеев', 'Седной Чювашов'],
+      uhozhya: ['Без названия'],
+      quote: 'Тое ж деревни Нижней за Токтамышем Козанчеевым вотчина бортной ухожей…',
+    });
+    expect(html).toContain('data-group="napolnoye"');
+    expect(html).toContain('--stany-bortny-color:#6b7a1f');
+    expect(html).toContain('Бортные ухожья Напольного (Нижней) (№ 166, 167, 168, 219)');
+    expect(html).toContain('Ухожей без названия (д. Нижняя)');
+    expect(html).toContain('Деревня: Нижняя');
+    expect(html).toContain('Без названия');
+    expect(html).toContain('Схема по словесному описанию, не архивная межа; площади не определяются');
+    expect(html).not.toContain('stany-boundary__anchors');
+    expect(html).not.toContain('stany-boundary__geometry');
+  });
 });
