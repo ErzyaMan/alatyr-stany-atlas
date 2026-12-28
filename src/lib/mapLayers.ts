@@ -1,6 +1,6 @@
 import type { StanyBackdrop } from '../types';
 
-export type MapLayerId = 'osm' | 'topo' | 'satellite' | 'yandex';
+export type MapLayerId = 'osm' | 'topo' | 'satellite' | 'mende' | 'yandex';
 
 /** Pan/zoom state of the map sheet in CSS pixels, as returned by mapView.ts. */
 export interface MapViewTransform {
@@ -20,6 +20,8 @@ export interface MapLayer {
   attributionUrl: string;
   maxZoom: number;
   tileUrl: (x: number, y: number, z: number) => string;
+  /** Alternate tile URL used when the primary format is unsupported or fails to load. */
+  fallbackTileUrl?: (x: number, y: number, z: number) => string;
   /** True for the Yandex layer, which additionally requires the logo and «Открыть в Картах». */
   yandex?: boolean;
 }
@@ -53,16 +55,75 @@ export function retryTileUrl(url: string, attempt: number): string {
   return `${url}${url.includes('?') ? '&' : '?'}_retry=${attempt}`;
 }
 
+/**
+ * URL for the given attempt of a tile. Attempt 0 is the primary URL; a layer
+ * with a fallback format switches to it at attempt 1 without a marker, and
+ * later attempts add a cache-busting marker. Layers without a fallback retry
+ * the primary URL with a marker from attempt 1.
+ */
+export function tileAttemptUrl(
+  tile: { url: string; fallbackUrl?: string },
+  attempt: number,
+): string {
+  if (!(attempt > 0)) {
+    return tile.url;
+  }
+  if (tile.fallbackUrl) {
+    return retryTileUrl(tile.fallbackUrl, attempt - 1);
+  }
+  return retryTileUrl(tile.url, attempt);
+}
+
+/**
+ * Next retry step for a tile that failed to load. A layer with a fallback
+ * format switches to it immediately (no pause), then backs off; a layer
+ * without a fallback waits before each retry. Returns null when out of attempts.
+ */
+export function nextTileAttempt(
+  attempt: number,
+  hasFallback: boolean,
+): { attempt: number; delay: number } | null {
+  if (hasFallback) {
+    if (!(attempt > 0)) {
+      return { attempt: 1, delay: 0 };
+    }
+    if (attempt === 1) {
+      return { attempt: 2, delay: TILE_RETRY_DELAYS_MS[0] };
+    }
+    if (attempt === 2) {
+      return { attempt: 3, delay: TILE_RETRY_DELAYS_MS[1] };
+    }
+    return null;
+  }
+  if (!(attempt > 0)) {
+    return { attempt: 1, delay: TILE_RETRY_DELAYS_MS[0] };
+  }
+  if (attempt === 1) {
+    return { attempt: 2, delay: TILE_RETRY_DELAYS_MS[1] };
+  }
+  return null;
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function joinBaseUrl(baseUrl: string): string {
+  return baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+}
+
 /**
- * Base layers available without extra build configuration. The Yandex layer is
- * appended only when a Tiles API key is supplied: the free Tiles API forbids
- * saving tiles, so it has to be loaded live with a key and the Yandex logo.
+ * Base layers available without extra build configuration. The Mende layer is
+ * served from the atlas's own tile tree under `baseUrl` (AVIF with a WebP
+ * fallback). The Yandex layer is appended only when a Tiles API key is
+ * supplied: the free Tiles API forbids saving tiles, so it has to be loaded
+ * live with a key and the Yandex logo.
  */
-export function availableMapLayers(yandexTilesKey?: string | null): MapLayer[] {
+export function availableMapLayers(
+  yandexTilesKey?: string | null,
+  baseUrl = './',
+): MapLayer[] {
+  const tileBase = `${joinBaseUrl(baseUrl)}stany/mende`;
   const layers: MapLayer[] = [
     {
       id: 'osm',
@@ -96,6 +157,16 @@ export function availableMapLayers(yandexTilesKey?: string | null): MapLayer[] {
       maxZoom: 19,
       tileUrl: (x, y, z) =>
         `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+    },
+    {
+      id: 'mende',
+      label: 'Менде',
+      title: 'Карта Менде 1859–1861 гг.',
+      attribution: 'Карта Менде 1859–1861 гг. · © OpenStreetMap contributors',
+      attributionUrl: 'https://www.openstreetmap.org/copyright',
+      maxZoom: 13,
+      tileUrl: (x, y, z) => `${tileBase}/${z}/${x}/${y}.avif`,
+      fallbackTileUrl: (x, y, z) => `${tileBase}/${z}/${x}/${y}.webp`,
     },
   ];
   const key = (yandexTilesKey ?? '').trim();
@@ -147,6 +218,8 @@ export function pickTileZoom(
 export interface VisibleTile {
   key: string;
   url: string;
+  /** Alternate format URL when the primary one cannot be decoded or loaded. */
+  fallbackUrl?: string;
   x: number;
   y: number;
   z: number;
@@ -245,9 +318,11 @@ export function visibleTiles(options: VisibleTilesOptions): VisibleTile[] {
   const tiles: VisibleTile[] = [];
   for (let y = Math.max(0, tyMin); y <= Math.min(world - 1, tyMax); y += 1) {
     for (let x = Math.max(0, txMin); x <= Math.min(world - 1, txMax); x += 1) {
+      const fallbackUrl = layer.fallbackTileUrl?.(x, y, z);
       tiles.push({
         key: `${layer.id}:${z}:${x}:${y}`,
         url: layer.tileUrl(x, y, z),
+        ...(fallbackUrl ? { fallbackUrl } : {}),
         x,
         y,
         z,

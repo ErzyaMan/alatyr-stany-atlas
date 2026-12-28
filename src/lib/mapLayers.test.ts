@@ -5,8 +5,10 @@ import {
   TILE_SETTLE_MS,
   availableMapLayers,
   canvasPointToLonLat,
+  nextTileAttempt,
   pickTileZoom,
   retryTileUrl,
+  tileAttemptUrl,
   visibleTiles,
   yandexMapsLink,
 } from './mapLayers';
@@ -34,8 +36,8 @@ const DESKTOP_SHEET = fitMap(
   DESKTOP_FRAME.height,
 );
 
-function layer(id: string, key = '') {
-  const found = availableMapLayers(key).find((item) => item.id === id);
+function layer(id: string, key = '', baseUrl?: string) {
+  const found = availableMapLayers(key, baseUrl).find((item) => item.id === id);
   if (!found) {
     throw new Error(`missing layer ${id}`);
   }
@@ -43,15 +45,120 @@ function layer(id: string, key = '') {
 }
 
 describe('mapLayers', () => {
-  it('offers OSM, topo and satellite without configuration', () => {
+  it('offers OSM, topo, satellite and Mende without configuration', () => {
     const layers = availableMapLayers();
-    expect(layers.map((item) => item.id)).toEqual(['osm', 'topo', 'satellite']);
+    expect(layers.map((item) => item.id)).toEqual(['osm', 'topo', 'satellite', 'mende']);
     expect(layers[0].attribution).toBe('© OpenStreetMap contributors');
     expect(layers[0].tileUrl(10, 20, 5)).toBe('https://tile.openstreetmap.org/5/10/20.png');
     expect(layers[1].tileUrl(10, 20, 5)).toMatch(/^https:\/\/[abc]\.tile\.opentopomap\.org\/5\/10\/20\.png$/);
     expect(layers[2].tileUrl(10, 20, 5)).toBe(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/5/20/10',
     );
+  });
+
+  it('offers Mende after satellite and before Yandex with AVIF and WebP tiles', () => {
+    expect(availableMapLayers('key').map((item) => item.id)).toEqual([
+      'osm',
+      'topo',
+      'satellite',
+      'mende',
+      'yandex',
+    ]);
+    const mende = layer('mende');
+    expect(mende.label).toBe('Менде');
+    expect(mende.title).toBe('Карта Менде 1859–1861 гг.');
+    expect(mende.attribution).toBe('Карта Менде 1859–1861 гг. · © OpenStreetMap contributors');
+    expect(mende.attributionUrl).toBe('https://www.openstreetmap.org/copyright');
+    expect(mende.maxZoom).toBe(13);
+    expect(mende.yandex).toBeUndefined();
+    expect(mende.tileUrl(10, 20, 5)).toBe('./stany/mende/5/10/20.avif');
+    expect(mende.fallbackTileUrl?.(10, 20, 5)).toBe('./stany/mende/5/10/20.webp');
+    expect(layer('mende', '', '/atlas/').tileUrl(10, 20, 5)).toBe(
+      '/atlas/stany/mende/5/10/20.avif',
+    );
+    expect(layer('mende', '', '/atlas').fallbackTileUrl?.(10, 20, 5)).toBe(
+      '/atlas/stany/mende/5/10/20.webp',
+    );
+    expect(layer('mende', '', 'https://example.test/app/').tileUrl(10, 20, 5)).toBe(
+      'https://example.test/app/stany/mende/5/10/20.avif',
+    );
+    expect(layer('osm').fallbackTileUrl).toBeUndefined();
+  });
+
+  it('picks phone and desktop zooms for Mende and emits AVIF with WebP fallback URLs', () => {
+    const mende = layer('mende');
+    expect(pickTileZoom(BACKDROP, mende, 390)).toBe(8);
+    expect(pickTileZoom(BACKDROP, mende, DESKTOP_SHEET.width)).toBe(9);
+    expect(pickTileZoom(BACKDROP, mende, DESKTOP_SHEET.width, 1000)).toBe(13);
+    const tiles = visibleTiles({
+      backdrop: BACKDROP,
+      layer: mende,
+      frameWidth: DESKTOP_FRAME.width,
+      frameHeight: DESKTOP_FRAME.height,
+      sheetWidth: DESKTOP_SHEET.width,
+      sheetHeight: DESKTOP_SHEET.height,
+    });
+    expect(tiles).toHaveLength(30);
+    expect(tiles[0]).toMatchObject({
+      x: 319,
+      y: 159,
+      z: 9,
+      key: 'mende:9:319:159',
+      url: './stany/mende/9/319/159.avif',
+      fallbackUrl: './stany/mende/9/319/159.webp',
+    });
+    expect(
+      tiles.every((tile) => tile.url.endsWith(`.avif`) && tile.fallbackUrl?.endsWith('.webp')),
+    ).toBe(true);
+    expect(tiles.every((tile) => tile.url.includes(`/${tile.z}/${tile.x}/${tile.y}.avif`))).toBe(
+      true,
+    );
+    const phone = visibleTiles({
+      backdrop: BACKDROP,
+      layer: mende,
+      frameWidth: 390,
+      frameHeight: 844,
+      sheetWidth: 390,
+      sheetHeight: (390 * BACKDROP.height) / BACKDROP.width,
+    });
+    expect(phone.length).toBeGreaterThan(0);
+    expect(phone.every((tile) => tile.z === 8)).toBe(true);
+    expect(phone[0].key).toBe('mende:8:159:79');
+    expect(phone[0].url).toBe('./stany/mende/8/159/79.avif');
+    expect(phone[0].fallbackUrl).toBe('./stany/mende/8/159/79.webp');
+    const osmTile = visibleTiles({
+      backdrop: BACKDROP,
+      layer: layer('osm'),
+      frameWidth: DESKTOP_FRAME.width,
+      frameHeight: DESKTOP_FRAME.height,
+      sheetWidth: DESKTOP_SHEET.width,
+      sheetHeight: DESKTOP_SHEET.height,
+    })[0];
+    expect(osmTile.fallbackUrl).toBeUndefined();
+  });
+
+  it('tries WebP after a failed AVIF and then retries with a cache-busting marker', () => {
+    const mendeTile = {
+      url: './stany/mende/9/319/159.avif',
+      fallbackUrl: './stany/mende/9/319/159.webp',
+    };
+    expect(tileAttemptUrl(mendeTile, 0)).toBe('./stany/mende/9/319/159.avif');
+    expect(tileAttemptUrl(mendeTile, 1)).toBe('./stany/mende/9/319/159.webp');
+    expect(tileAttemptUrl(mendeTile, 2)).toBe('./stany/mende/9/319/159.webp?_retry=1');
+    expect(tileAttemptUrl(mendeTile, 3)).toBe('./stany/mende/9/319/159.webp?_retry=2');
+    const osmTile = { url: 'https://tile.openstreetmap.org/19/123/456.png' };
+    expect(tileAttemptUrl(osmTile, 0)).toBe(osmTile.url);
+    expect(tileAttemptUrl(osmTile, 1)).toBe(`${osmTile.url}?_retry=1`);
+    expect(tileAttemptUrl(osmTile, 2)).toBe(`${osmTile.url}?_retry=2`);
+    const yandexTile = { url: layer('yandex', 'key').tileUrl(10, 20, 5) };
+    expect(tileAttemptUrl(yandexTile, 2)).toBe(`${yandexTile.url}&_retry=2`);
+    expect(nextTileAttempt(0, false)).toEqual({ attempt: 1, delay: 600 });
+    expect(nextTileAttempt(1, false)).toEqual({ attempt: 2, delay: 1500 });
+    expect(nextTileAttempt(2, false)).toBeNull();
+    expect(nextTileAttempt(0, true)).toEqual({ attempt: 1, delay: 0 });
+    expect(nextTileAttempt(1, true)).toEqual({ attempt: 2, delay: 600 });
+    expect(nextTileAttempt(2, true)).toEqual({ attempt: 3, delay: 1500 });
+    expect(nextTileAttempt(3, true)).toBeNull();
   });
 
   it('adds Yandex only with a non-empty key and uses the official Tiles API', () => {

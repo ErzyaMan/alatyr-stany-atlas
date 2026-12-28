@@ -20,10 +20,10 @@ import type {
 } from '../types';
 import { loadStanyData } from '../lib/data';
 import {
-  TILE_RETRY_DELAYS_MS,
   TILE_SETTLE_MS,
   availableMapLayers,
-  retryTileUrl,
+  nextTileAttempt,
+  tileAttemptUrl,
   visibleTiles,
   yandexMapsLink,
   type MapLayerId,
@@ -177,11 +177,12 @@ export function StanySection() {
   const [layersOpen, setLayersOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const layers = useMemo(
-    () => availableMapLayers(import.meta.env.VITE_YANDEX_MAPS_API_KEY),
+    () => availableMapLayers(import.meta.env.VITE_YANDEX_MAPS_API_KEY, import.meta.env.BASE_URL),
     [],
   );
   const [layerId, setLayerId] = useState<MapLayerId>('osm');
   const activeLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
+  const mendeActive = activeLayer.id === 'mende';
   const [failedTiles, setFailedTiles] = useState<ReadonlySet<string>>(() => new Set());
   const [tileAttempts, setTileAttempts] = useState<Readonly<Record<string, number>>>({});
   const [tiles, setTiles] = useState<VisibleTile[]>([]);
@@ -668,19 +669,26 @@ export function StanySection() {
   // A failed tile gets a few delayed retries (a burst can hit the provider's
   // rate limit, e.g. HTTP 429 from the free Yandex Tiles API) before the key
   // is marked failed and the saved OSM snapshot is declared the fallback.
-  const onTileError = (key: string, attempt: number) => {
+  // A layer with a fallback format (Mende: AVIF → WebP) switches to it
+  // immediately and only then backs off.
+  const onTileError = (key: string, attempt: number, hasFallback: boolean) => {
     if (retryTimersRef.current.has(key)) {
       return;
     }
-    if (attempt < TILE_RETRY_DELAYS_MS.length) {
-      const timer = window.setTimeout(() => {
+    const next = nextTileAttempt(attempt, hasFallback);
+    if (next !== null) {
+      const advance = () => {
         retryTimersRef.current.delete(key);
         setTileAttempts((previous) => ({
           ...previous,
-          [key]: Math.max(previous[key] ?? 0, attempt + 1),
+          [key]: Math.max(previous[key] ?? 0, next.attempt),
         }));
-      }, TILE_RETRY_DELAYS_MS[attempt]);
-      retryTimersRef.current.set(key, timer);
+      };
+      if (next.delay <= 0) {
+        advance();
+      } else {
+        retryTimersRef.current.set(key, window.setTimeout(advance, next.delay));
+      }
       return;
     }
     setFailedTiles((previous) => {
@@ -1141,11 +1149,13 @@ export function StanySection() {
         )
       : null;
   const attributionHref = fallbackVisible ? OSM_COPYRIGHT_URL : activeLayer.attributionUrl;
+  // Mende tiles already credit OpenStreetMap (OSM stays visible under the
+  // transparent parts), so a partial tile failure must not repeat the credit.
   const attributionText = fallbackVisible
     ? backdrop.attribution
-    : activeLayer.id !== 'osm' && failedVisible > 0
-      ? `${activeLayer.attribution} · ${backdrop.attribution}`
-      : activeLayer.attribution;
+    : mendeActive || failedVisible === 0
+      ? activeLayer.attribution
+      : `${activeLayer.attribution} · ${backdrop.attribution}`;
 
   // In dense clusters the invisible hit circles overlap, so the topmost SVG
   // element is not always the dot the visitor aimed at. Pick the nearest dot.
@@ -1216,8 +1226,9 @@ export function StanySection() {
                 >
                   <div
                     className="stany-map__basemap"
+                    data-layer={activeLayer.id}
                     aria-hidden="true"
-                    style={{ opacity: BACKDROP_OPACITY }}
+                    style={{ opacity: mendeActive ? 1 : BACKDROP_OPACITY }}
                   >
                     <img
                       className="stany-map__fallback"
@@ -1236,7 +1247,7 @@ export function StanySection() {
                             <img
                               key={`${tile.key}#${attempt}`}
                               className="stany-map__tile"
-                              src={retryTileUrl(tile.url, attempt)}
+                              src={tileAttemptUrl(tile, attempt)}
                               alt=""
                               draggable={false}
                               decoding="async"
@@ -1247,7 +1258,9 @@ export function StanySection() {
                                 height: `${tile.height}%`,
                               }}
                               onLoad={(event) => event.currentTarget.classList.add('is-loaded')}
-                              onError={() => onTileError(tile.key, attempt)}
+                              onError={() =>
+                                onTileError(tile.key, attempt, tile.fallbackUrl !== undefined)
+                              }
                             />
                           );
                         })}
