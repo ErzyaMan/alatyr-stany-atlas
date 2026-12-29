@@ -443,8 +443,13 @@ export function StanySection() {
     }
     // The first valid view fits the atlas region; later bound changes (layer,
     // DPR, page zoom, frame size) re-clamp the current view.
-    setView((previous) => (fittedRef.current ? clampView(previous, bounds) : fitAreaView(bounds)));
+    // The first valid view fits the atlas region; later bound changes (layer,
+    // DPR, page zoom, frame size) re-clamp the current view. Capture the flag
+    // before scheduling: React may invoke the functional updater later, when
+    // fittedRef has already been set.
+    const firstFit = !fittedRef.current;
     fittedRef.current = true;
+    setView((previous) => (firstFit ? fitAreaView(bounds) : clampView(previous, bounds)));
   }, [bounds]);
 
   useEffect(() => {
