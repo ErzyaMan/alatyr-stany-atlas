@@ -13,16 +13,19 @@ import type {
   StanyBortny,
   StanyData,
   StanyMark,
+  StanyRegion,
   StanySettlement,
   StanyShared,
   StanyUyezd,
   StanyVillage,
 } from '../types';
-import { loadStanyData } from '../lib/data';
+import { loadStanyData, loadStanyRegion } from '../lib/data';
 import {
   TILE_SETTLE_MS,
   availableMapLayers,
+  maxViewZoom,
   nextTileAttempt,
+  regionToCanvas,
   tileAttemptUrl,
   visibleTiles,
   yandexMapsLink,
@@ -36,6 +39,7 @@ import {
   MAP_ZOOM_STEP,
   centerOnContent,
   clampView,
+  fitAreaView,
   fitMap,
   formatZoomLabel,
   framePointOnSheet,
@@ -154,6 +158,7 @@ function SectionHead() {
  */
 export function StanySection() {
   const [data, setData] = useState<StanyData | null>(null);
+  const [region, setRegion] = useState<StanyRegion | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [stanId, setStanId] = useState<string | null>(null);
@@ -188,6 +193,7 @@ export function StanySection() {
   const [tiles, setTiles] = useState<VisibleTile[]>([]);
   const retryTimersRef = useRef<Map<string, number>>(new Map());
   const tilesLayerRef = useRef<MapLayerId | null>(null);
+  const fittedRef = useRef(false);
   const viewRef = useRef<MapView>(MAP_VIEW_IDENTITY);
   const pointersRef = useRef<Map<number, MapPointer>>(new Map());
   const gestureRef = useRef<MapGesture | null>(null);
@@ -209,10 +215,11 @@ export function StanySection() {
 
   useEffect(() => {
     let cancelled = false;
-    loadStanyData()
-      .then((loaded) => {
+    Promise.all([loadStanyData(), loadStanyRegion()])
+      .then(([loaded, loadedRegion]) => {
         if (!cancelled) {
           setData(loaded);
+          setRegion(loadedRegion);
         }
       })
       .catch((reason: unknown) => {
@@ -387,14 +394,42 @@ export function StanySection() {
         : fitMap(backdrop.width, backdrop.height, frame.width, frame.height),
     [backdrop, frame],
   );
-  const bounds = useMemo<MapBounds>(
-    () => ({
+  const regionCanvas = useMemo(
+    () => (region === null || backdrop === null ? null : regionToCanvas(region, backdrop)),
+    [region, backdrop],
+  );
+  const bounds = useMemo<MapBounds>(() => {
+    const next: MapBounds = {
       frameWidth: frame.width,
       frameHeight: frame.height,
       contentWidth: fit.width,
       contentHeight: fit.height,
-    }),
-    [frame, fit],
+      maxZoom:
+        backdrop === null
+          ? MAP_ZOOM_MAX
+          : maxViewZoom(backdrop, activeLayer, fit.width, pageZoom, pixelRatio),
+    };
+    if (backdrop !== null && regionCanvas !== null && fit.width > 0) {
+      next.area = {
+        x: (regionCanvas.xMin / backdrop.width) * fit.width,
+        y: (regionCanvas.yMin / backdrop.height) * fit.height,
+        width: ((regionCanvas.xMax - regionCanvas.xMin) / backdrop.width) * fit.width,
+        height: ((regionCanvas.yMax - regionCanvas.yMin) / backdrop.height) * fit.height,
+      };
+    }
+    return next;
+  }, [frame, fit, backdrop, activeLayer, pageZoom, pixelRatio, regionCanvas]);
+  const basemapClip = useMemo(
+    () =>
+      regionCanvas === null || backdrop === null
+        ? undefined
+        : `polygon(${regionCanvas.ring
+            .map(
+              ([x, y]) =>
+                `${((x / backdrop.width) * 100).toFixed(3)}% ${((y / backdrop.height) * 100).toFixed(3)}%`,
+            )
+            .join(', ')})`,
+    [regionCanvas, backdrop],
   );
   // Canvas units per CSS pixel: keeps SVG markers, labels and hit targets at a
   // constant on-screen size while the sheet zooms (and counter-scales the
@@ -406,7 +441,10 @@ export function StanySection() {
     if (!(bounds.contentWidth > 0) || !(bounds.contentHeight > 0)) {
       return;
     }
-    setView((previous) => clampView(previous, bounds));
+    // The first valid view fits the atlas region; later bound changes (layer,
+    // DPR, page zoom, frame size) re-clamp the current view.
+    setView((previous) => (fittedRef.current ? clampView(previous, bounds) : fitAreaView(bounds)));
+    fittedRef.current = true;
   }, [bounds]);
 
   useEffect(() => {
@@ -646,7 +684,7 @@ export function StanySection() {
     );
   };
 
-  const resetMapView = () => setView(MAP_VIEW_IDENTITY);
+  const resetMapView = () => setView(fitAreaView(bounds));
 
   const clearTileRetries = () => {
     for (const timer of retryTimersRef.current.values()) {
@@ -814,7 +852,7 @@ export function StanySection() {
         capturePointers();
       }
       const zoom = Math.min(
-        MAP_ZOOM_MAX,
+        bounds.maxZoom ?? MAP_ZOOM_MAX,
         Math.max(MAP_ZOOM_MIN, gesture.startView.zoom * (distance / gesture.startDistance)),
       );
       const halfW = bounds.contentWidth / 2;
@@ -998,6 +1036,7 @@ export function StanySection() {
           offsetY: view.y,
           pageZoom,
           pixelRatio,
+          ...(regionCanvas ? { region: regionCanvas } : {}),
         }),
       );
     };
@@ -1008,7 +1047,7 @@ export function StanySection() {
     }
     const timer = window.setTimeout(compute, TILE_SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [backdrop, activeLayer, bounds, view.zoom, view.x, view.y, pageZoom, pixelRatio]);
+  }, [backdrop, activeLayer, bounds, regionCanvas, view.zoom, view.x, view.y, pageZoom, pixelRatio]);
 
   const placed = useMemo(() => {
     if (!stan || !backdrop) {
@@ -1229,7 +1268,10 @@ export function StanySection() {
                     className="stany-map__basemap"
                     data-layer={activeLayer.id}
                     aria-hidden="true"
-                    style={{ opacity: ownTilesActive ? 1 : BACKDROP_OPACITY }}
+                    style={{
+                      opacity: ownTilesActive ? 1 : BACKDROP_OPACITY,
+                      clipPath: basemapClip,
+                    }}
                   >
                     <img
                       className="stany-map__fallback"
@@ -1674,7 +1716,7 @@ export function StanySection() {
                     type="button"
                     className="stany-map-controls__btn"
                     onClick={() => zoomMapBy(MAP_ZOOM_STEP)}
-                    disabled={view.zoom >= MAP_ZOOM_MAX - 1e-6}
+                    disabled={view.zoom >= (bounds.maxZoom ?? MAP_ZOOM_MAX) - 1e-6}
                     aria-label="Увеличить карту"
                     title="Увеличить"
                   >
