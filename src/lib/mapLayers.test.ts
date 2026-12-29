@@ -75,6 +75,7 @@ describe('mapLayers', () => {
     expect(mende.attributionUrl).toBe('https://www.openstreetmap.org/copyright');
     expect(mende.maxZoom).toBe(14);
     expect(mende.nativeZoomLimit).toBe(true);
+    expect(mende.zoomFloor).toBe(50);
     expect(mende.yandex).toBeUndefined();
     expect(mende.tileUrl(10, 20, 5)).toBe('./stany/mende/5/10/20.avif');
     expect(mende.fallbackTileUrl?.(10, 20, 5)).toBe('./stany/mende/5/10/20.webp');
@@ -100,6 +101,7 @@ describe('mapLayers', () => {
     expect(pgm.attributionUrl).toBe('https://www.openstreetmap.org/copyright');
     expect(pgm.maxZoom).toBe(13);
     expect(pgm.nativeZoomLimit).toBe(true);
+    expect(pgm.zoomFloor).toBeUndefined();
     expect(pgm.yandex).toBeUndefined();
     expect(pgm.tileUrl(10, 20, 5)).toBe('./stany/pgm/5/10/20.avif');
     expect(pgm.fallbackTileUrl?.(10, 20, 5)).toBe('./stany/pgm/5/10/20.webp');
@@ -484,15 +486,16 @@ describe('mapLayers', () => {
     const mende = layer('mende');
     const pgm = layer('pgm');
     const sheet = DESKTOP_SHEET.width;
-    expect(maxViewZoom(BACKDROP, mende, sheet, 1, 1)).toBeCloseTo(49.8, 1);
+    expect(maxViewZoom(BACKDROP, mende, sheet, 1, 1)).toBeCloseTo(50, 1);
     expect(maxViewZoom(BACKDROP, mende, 390, 1, 1)).toBeCloseTo(94.5, 1);
-    expect(maxViewZoom(BACKDROP, mende, 390, 1, 3)).toBeCloseTo(31.5, 1);
+    expect(maxViewZoom(BACKDROP, mende, 390, 1, 3)).toBeCloseTo(50, 1);
     expect(maxViewZoom(BACKDROP, pgm, sheet, 1, 1)).toBeCloseTo(24.9, 1);
     expect(maxViewZoom(BACKDROP, pgm, 390, 1, 3)).toBeCloseTo(15.8, 1);
     expect(maxViewZoom(BACKDROP, layer('osm'), 390, 1, 3)).toBe(2048);
-    expect(maxViewZoom(BACKDROP, mende, 390, 2, 1)).toBeCloseTo(47.3, 1);
+    expect(maxViewZoom(BACKDROP, mende, 390, 2, 1)).toBeCloseTo(50, 1);
     expect(maxViewZoom(BACKDROP, mende, 0, 1, 1)).toBe(2048);
     expect(pickTileZoom(BACKDROP, mende, sheet, 49.8, 1, 1)).toBe(14);
+    expect(pickTileZoom(BACKDROP, mende, 390, 50, 1, 3)).toBe(14);
     expect(pickTileZoom(BACKDROP, mende, sheet, 100, 1, 1)).toBe(14);
     expect(pickTileZoom(BACKDROP, pgm, sheet, 24.9, 1, 1)).toBe(13);
   });

@@ -27,6 +27,12 @@ export interface MapLayer {
    * so the UI caps such layers at maxViewZoom() instead of MAP_ZOOM_MAX.
    */
   nativeZoomLimit?: boolean;
+  /**
+   * Optional minimum zoom ceiling for a native layer on small screens: Mende
+   * lets phones crop to ×50 even where the 1:1 tile resolution would stop near
+   * ×32. The tile level still stays capped at maxZoom.
+   */
+  zoomFloor?: number;
   tileUrl: (x: number, y: number, z: number) => string;
   /** Alternate tile URL used when the primary format is unsupported or fails to load. */
   fallbackTileUrl?: (x: number, y: number, z: number) => string;
@@ -176,6 +182,7 @@ export function availableMapLayers(
       attributionUrl: 'https://www.openstreetmap.org/copyright',
       maxZoom: 14,
       nativeZoomLimit: true,
+      zoomFloor: 50,
       tileUrl: (x, y, z) => `${mendeBase}/${z}/${x}/${y}.avif`,
       fallbackTileUrl: (x, y, z) => `${mendeBase}/${z}/${x}/${y}.webp`,
     },
@@ -239,8 +246,9 @@ export function pickTileZoom(
 
 /**
  * Zoom ceiling for a layer at the current on-screen sheet width: native-sheet
- * layers stop where their deepest tile level becomes 1:1 with device pixels;
- * live tile layers (OSM, topo, satellite, Yandex) keep MAP_ZOOM_MAX.
+ * layers stop where their deepest tile level becomes 1:1 with device pixels
+ * (unless a layer sets a higher zoomFloor, e.g. Mende on phones), live tile
+ * layers (OSM, topo, satellite, Yandex) keep MAP_ZOOM_MAX.
  */
 export function maxViewZoom(
   backdrop: StanyBackdrop,
@@ -260,7 +268,8 @@ export function maxViewZoom(
   const raw =
     (2 ** (layer.maxZoom - backdrop.zoom) * (tilesAcross * 256)) /
     (sheetWidth * factor(pageZoom) * factor(pixelRatio));
-  return clamp(raw, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
+  const floor = factor(layer.zoomFloor ?? MAP_ZOOM_MIN);
+  return clamp(Math.max(raw, floor), MAP_ZOOM_MIN, MAP_ZOOM_MAX);
 }
 
 export interface VisibleRegion {
