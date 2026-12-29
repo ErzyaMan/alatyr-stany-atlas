@@ -6,6 +6,7 @@ import {
   MAP_ZOOM_STEP,
   centerOnContent,
   clampView,
+  fitAreaView,
   fitMap,
   formatZoomLabel,
   framePointOnSheet,
@@ -264,6 +265,90 @@ describe('mapView', () => {
 
   it('builds a CSS transform string', () => {
     expect(mapTransform({ zoom: 2, x: -30, y: -40 })).toBe('translate3d(-30px, -40px, 0) scale(2)');
+  });
+
+  it('caps zoom at bounds.maxZoom in clampView and zoomAt', () => {
+    const limited: MapBounds = { ...LANDSCAPE, maxZoom: 4 };
+    expect(clampView({ zoom: 10, x: 0, y: 0 }, limited).zoom).toBe(4);
+    expect(clampView({ zoom: 0.2, x: 0, y: 0 }, limited).zoom).toBe(1);
+    expect(clampView({ zoom: 10, x: 0, y: 0 }, LANDSCAPE).zoom).toBe(10);
+    expect(clampView({ zoom: 5000, x: 0, y: 0 }, LANDSCAPE).zoom).toBe(2048);
+    const small: MapBounds = {
+      frameWidth: 400,
+      frameHeight: 400,
+      contentWidth: 1000,
+      contentHeight: 1000,
+      maxZoom: 4,
+    };
+    expect(zoomAt({ zoom: 3, x: 0, y: 0 }, 2, 200, 200, small).zoom).toBe(4);
+    const cappedOne: MapBounds = { ...small, maxZoom: 1 };
+    const one = zoomAt({ zoom: 1, x: 0, y: 0 }, 2, 200, 200, cappedOne);
+    expect(one).toEqual({ zoom: 1, x: 0, y: 0 });
+  });
+
+  it('clamps panning to the bounds.area rectangle', () => {
+    const areaBounds: MapBounds = {
+      frameWidth: 400,
+      frameHeight: 400,
+      contentWidth: 1000,
+      contentHeight: 1000,
+      area: { x: 200, y: 200, width: 600, height: 600 },
+    };
+    expect(clampView({ zoom: 2, x: 10000, y: 0 }, areaBounds).x).toBe(400);
+    expect(clampView({ zoom: 2, x: -10000, y: 0 }, areaBounds).x).toBe(-400);
+    expect(clampView({ zoom: 2, x: 0, y: 99999 }, areaBounds).y).toBe(400);
+    expect(clampView({ zoom: 1, x: 10000, y: -10000 }, areaBounds)).toEqual({
+      zoom: 1,
+      x: 100,
+      y: -100,
+    });
+    const wideFrame: MapBounds = {
+      frameWidth: 1000,
+      frameHeight: 1000,
+      contentWidth: 1000,
+      contentHeight: 1000,
+      area: { x: 200, y: 200, width: 600, height: 600 },
+    };
+    expect(clampView({ zoom: 1, x: 50, y: -50 }, wideFrame)).toEqual({ zoom: 1, x: 0, y: 0 });
+    const areaCenterOnContent = centerOnContent(
+      { zoom: 2, x: 0, y: 0 },
+      100,
+      100,
+      areaBounds,
+    );
+    expect(areaCenterOnContent).toEqual({ zoom: 2, x: 400, y: 400 });
+  });
+
+  it('fits the area rectangle into the frame with fitAreaView', () => {
+    const fitBase: MapBounds = {
+      frameWidth: 400,
+      frameHeight: 400,
+      contentWidth: 1000,
+      contentHeight: 1000,
+      area: { x: 100, y: 100, width: 200, height: 200 },
+    };
+    expect(fitAreaView(fitBase)).toEqual({ zoom: 2, x: 600, y: 600 });
+    expect(fitAreaView({ ...fitBase, maxZoom: 1.5 })).toEqual({ zoom: 1.5, x: 450, y: 450 });
+    const wideArea: MapBounds = {
+      ...fitBase,
+      area: { x: 100, y: 100, width: 400, height: 200 },
+    };
+    expect(fitAreaView(wideArea)).toEqual({ zoom: 1, x: 200, y: 300 });
+    const noArea: MapBounds = {
+      frameWidth: 400,
+      frameHeight: 400,
+      contentWidth: 1000,
+      contentHeight: 1000,
+    };
+    expect(fitAreaView(noArea)).toEqual({ zoom: 1, x: 0, y: 0 });
+    const emptyFrame: MapBounds = {
+      frameWidth: 0,
+      frameHeight: 0,
+      contentWidth: 1000,
+      contentHeight: 1000,
+      area: { x: 0, y: 0, width: 100, height: 100 },
+    };
+    expect(fitAreaView(emptyFrame)).toEqual({ zoom: 1, x: 0, y: 0 });
   });
 
   it('handles zero-size frames safely', () => {
