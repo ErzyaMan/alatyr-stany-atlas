@@ -217,7 +217,7 @@ export interface StanyRegionBbox {
   latMax: number;
 }
 
-/** Region of the atlas underlay (public/data/stany-region.json): 1624 uyezd border + buffer. */
+/** Region of the atlas underlay (public/data/stany-region.json): 1624 uyezd border + 1745/1762 villages + buffer. */
 export interface StanyRegion {
   kind: 'stany_region_v1';
   revision: number;

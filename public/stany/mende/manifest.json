@@ -4,7 +4,7 @@
  "georef_sha256": "c67bf0b7eafe2901f374805f444b9f10cccb6c8cc15a358bd5a3138d8b7f8ef4",
  "region": {
   "file": "data/stany-region.json",
-  "sha256": "8b62be8151e60de11fff471f6a0328f684e509a1574d6450e3b5296c2e438fcb",
+  "sha256": "9137639bf5afa117298fa344b896ba46ff820288c5410b050269eba24fa93efa",
   "buffer_km": 10.0
  },
  "tile_px": 256,
@@ -177,56 +177,56 @@
    "webp_bytes": 28060
   },
   "9": {
-   "total": 22,
-   "content": 20,
+   "total": 23,
+   "content": 21,
    "blank": 2,
-   "avif_bytes": 124983,
-   "webp_bytes": 89320
+   "avif_bytes": 131869,
+   "webp_bytes": 93944
   },
   "10": {
-   "total": 70,
-   "content": 64,
+   "total": 73,
+   "content": 67,
    "blank": 6,
-   "avif_bytes": 387608,
-   "webp_bytes": 266696
+   "avif_bytes": 408689,
+   "webp_bytes": 281776
   },
   "11": {
-   "total": 231,
-   "content": 207,
-   "blank": 24,
-   "avif_bytes": 1350576,
-   "webp_bytes": 952798
+   "total": 245,
+   "content": 215,
+   "blank": 30,
+   "avif_bytes": 1408149,
+   "webp_bytes": 994060
   },
   "12": {
-   "total": 819,
-   "content": 717,
-   "blank": 102,
-   "avif_bytes": 4684702,
-   "webp_bytes": 3358378
+   "total": 876,
+   "content": 752,
+   "blank": 124,
+   "avif_bytes": 4930506,
+   "webp_bytes": 3537168
   },
   "13": {
-   "total": 3112,
-   "content": 2691,
-   "blank": 421,
-   "avif_bytes": 19691099,
-   "webp_bytes": 15788526
+   "total": 3329,
+   "content": 2819,
+   "blank": 510,
+   "avif_bytes": 20745618,
+   "webp_bytes": 16669074
   },
   "14": {
-   "total": 12079,
-   "content": 10406,
-   "blank": 1673,
-   "avif_bytes": 73375383,
-   "webp_bytes": 57431876
+   "total": 12897,
+   "content": 10888,
+   "blank": 2009,
+   "avif_bytes": 96827350,
+   "webp_bytes": 88913438
   }
  },
  "counts": {
-  "total": 16356,
-  "content": 14121,
-  "blank": 2235
+  "total": 17466,
+  "content": 14778,
+  "blank": 2688
  },
  "bytes": {
-  "avif": 99684249,
-  "webp": 77935006
+  "avif": 124522079,
+  "webp": 110536872
  },
  "attribution": "Карта Менде 1859–1861 гг. · © OpenStreetMap contributors"
 }
