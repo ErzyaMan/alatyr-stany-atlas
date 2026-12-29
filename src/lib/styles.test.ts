@@ -116,6 +116,15 @@ describe('zoom-compensated SVG strokes', () => {
     );
   });
 
+  it('renders the tile layer as an SVG canvas-sized image field', () => {
+    const tiles = block('.stany-map__tiles {');
+    expect(tiles).toContain('position: absolute;');
+    expect(tiles).toContain('width: 100%;');
+    expect(tiles).toContain('height: 100%;');
+    expect(tiles).toContain('overflow: hidden;');
+    expect(block('.stany-map__tile {')).not.toContain('position: absolute');
+  });
+
   it('keeps the uyezd border, fill and hit area zoom-compensated', () => {
     const line = block('.stany-uyezd__line {');
     expect(line).toContain(`stroke-width: calc(2.6px * ${INV})`);

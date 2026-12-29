@@ -26,7 +26,6 @@ import {
   maxViewZoom,
   nextTileAttempt,
   regionToCanvas,
-  tileAttemptUrl,
   visibleTiles,
   yandexMapsLink,
   type MapLayerId,
@@ -85,6 +84,7 @@ import { StanyBortnyCard } from './StanyBortnyCard';
 import { StanyMarkCard } from './StanyMarkCard';
 import { StanySettlementCard } from './StanySettlementCard';
 import { StanySharedCard } from './StanySharedCard';
+import { StanyTileLayer } from './StanyTileLayer';
 import { StanyUyezdCard } from './StanyUyezdCard';
 
 interface MapPointer {
@@ -1285,34 +1285,13 @@ export function StanySection() {
                       draggable={false}
                     />
                     {tiles.length > 0 && (
-                      <div className="stany-map__tiles">
-                        {tiles.map((tile) => {
-                          if (failedTiles.has(tile.key)) {
-                            return null;
-                          }
-                          const attempt = tileAttempts[tile.key] ?? 0;
-                          return (
-                            <img
-                              key={`${tile.key}#${attempt}`}
-                              className="stany-map__tile"
-                              src={tileAttemptUrl(tile, attempt)}
-                              alt=""
-                              draggable={false}
-                              decoding="async"
-                              style={{
-                                left: `${tile.left}%`,
-                                top: `${tile.top}%`,
-                                width: `${tile.width}%`,
-                                height: `${tile.height}%`,
-                              }}
-                              onLoad={(event) => event.currentTarget.classList.add('is-loaded')}
-                              onError={() =>
-                                onTileError(tile.key, attempt, tile.fallbackUrl !== undefined)
-                              }
-                            />
-                          );
-                        })}
-                      </div>
+                      <StanyTileLayer
+                        backdrop={backdrop}
+                        tiles={tiles}
+                        failedTiles={failedTiles}
+                        tileAttempts={tileAttempts}
+                        onTileError={onTileError}
+                      />
                     )}
                   </div>
 
