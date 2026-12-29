@@ -1,4 +1,6 @@
-import type { StanyBackdrop } from '../types';
+import type { StanyBackdrop, StanyRegion } from '../types';
+import { MAP_ZOOM_MAX, MAP_ZOOM_MIN } from './mapView';
+import { projectToCanvas } from './stanyMap';
 
 export type MapLayerId = 'osm' | 'topo' | 'satellite' | 'mende' | 'pgm' | 'yandex';
 
@@ -19,6 +21,12 @@ export interface MapLayer {
   attribution: string;
   attributionUrl: string;
   maxZoom: number;
+  /**
+   * True for layers rendered from a fixed set of native-resolution sheets
+   * (Mende, PGM): zooming past the 1:1 tile resolution only magnifies pixels,
+   * so the UI caps such layers at maxViewZoom() instead of MAP_ZOOM_MAX.
+   */
+  nativeZoomLimit?: boolean;
   tileUrl: (x: number, y: number, z: number) => string;
   /** Alternate tile URL used when the primary format is unsupported or fails to load. */
   fallbackTileUrl?: (x: number, y: number, z: number) => string;
@@ -166,7 +174,8 @@ export function availableMapLayers(
       title: 'Карта Менде 1859–1861 гг.',
       attribution: 'Карта Менде 1859–1861 гг. · © OpenStreetMap contributors',
       attributionUrl: 'https://www.openstreetmap.org/copyright',
-      maxZoom: 13,
+      maxZoom: 14,
+      nativeZoomLimit: true,
       tileUrl: (x, y, z) => `${mendeBase}/${z}/${x}/${y}.avif`,
       fallbackTileUrl: (x, y, z) => `${mendeBase}/${z}/${x}/${y}.webp`,
     },
@@ -177,6 +186,7 @@ export function availableMapLayers(
       attribution: 'Планы генерального межевания 1805–1809 гг. · © OpenStreetMap contributors',
       attributionUrl: 'https://www.openstreetmap.org/copyright',
       maxZoom: 13,
+      nativeZoomLimit: true,
       tileUrl: (x, y, z) => `${pgmBase}/${z}/${x}/${y}.avif`,
       fallbackTileUrl: (x, y, z) => `${pgmBase}/${z}/${x}/${y}.webp`,
     },
@@ -227,6 +237,150 @@ export function pickTileZoom(
   return clamp(Math.ceil(ideal - 0.35), 0, layer.maxZoom);
 }
 
+/**
+ * Zoom ceiling for a layer at the current on-screen sheet width: native-sheet
+ * layers stop where their deepest tile level becomes 1:1 with device pixels;
+ * live tile layers (OSM, topo, satellite, Yandex) keep MAP_ZOOM_MAX.
+ */
+export function maxViewZoom(
+  backdrop: StanyBackdrop,
+  layer: MapLayer,
+  sheetWidth: number,
+  pageZoom = 1,
+  pixelRatio = 1,
+): number {
+  if (!layer.nativeZoomLimit) {
+    return MAP_ZOOM_MAX;
+  }
+  const tilesAcross = backdrop.xTileMax - backdrop.xTileMin + 1;
+  if (!(sheetWidth > 0) || tilesAcross <= 0) {
+    return MAP_ZOOM_MAX;
+  }
+  const factor = (value: number) => (Number.isFinite(value) && value > 0 ? value : 1);
+  const raw =
+    (2 ** (layer.maxZoom - backdrop.zoom) * (tilesAcross * 256)) /
+    (sheetWidth * factor(pageZoom) * factor(pixelRatio));
+  return clamp(raw, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
+}
+
+export interface VisibleRegion {
+  /** Region polygon in backdrop canvas pixels. */
+  ring: ReadonlyArray<readonly [number, number]>;
+  xMin: number;
+  yMin: number;
+  xMax: number;
+  yMax: number;
+}
+
+/** Project a lon/lat region into backdrop canvas pixels with its bounding box. */
+export function regionToCanvas(region: StanyRegion, backdrop: StanyBackdrop): VisibleRegion {
+  const ring: Array<readonly [number, number]> = region.ring.map(([lon, lat]) => {
+    const point = projectToCanvas(lon, lat, backdrop);
+    return [point.x, point.y] as const;
+  });
+  if (ring.length === 0) {
+    return { ring, xMin: 0, yMin: 0, xMax: 0, yMax: 0 };
+  }
+  let xMin = Infinity;
+  let yMin = Infinity;
+  let xMax = -Infinity;
+  let yMax = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < xMin) xMin = x;
+    if (x > xMax) xMax = x;
+    if (y < yMin) yMin = y;
+    if (y > yMax) yMax = y;
+  }
+  return { ring, xMin, yMin, xMax, yMax };
+}
+
+function pointInRing(px: number, py: number, ring: ReadonlyArray<readonly [number, number]>): boolean {
+  let inside = false;
+  const n = ring.length;
+  for (let i = 0; i < n; i += 1) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % n];
+    if (y1 > py !== y2 > py) {
+      const xi = x1 + ((py - y1) * (x2 - x1)) / (y2 - y1);
+      if (xi > px) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+function orient(
+  a: readonly [number, number],
+  b: readonly [number, number],
+  c: readonly [number, number],
+): number {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+function segmentsIntersect(
+  a: readonly [number, number],
+  b: readonly [number, number],
+  c: readonly [number, number],
+  d: readonly [number, number],
+): boolean {
+  const o1 = orient(a, b, c);
+  const o2 = orient(a, b, d);
+  const o3 = orient(c, d, a);
+  const o4 = orient(c, d, b);
+  return (
+    ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) &&
+    ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))
+  );
+}
+
+/**
+ * True when the axis-aligned rectangle [x0..x1] × [y0..y1] intersects the
+ * region polygon (inclusive of edge/corner touches). Same predicate as
+ * rect_intersects_polygon in build_stany_mende_tiles.py, so the client never
+ * asks for a tile the generators did not render.
+ */
+export function tileIntersectsRegion(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  region: VisibleRegion,
+): boolean {
+  const { ring } = region;
+  if (ring.length === 0) {
+    return false;
+  }
+  if (x1 < region.xMin || x0 > region.xMax || y1 < region.yMin || y0 > region.yMax) {
+    return false;
+  }
+  const corners: ReadonlyArray<readonly [number, number]> = [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ];
+  const n = ring.length;
+  for (let i = 0; i < n; i += 1) {
+    const p = ring[i];
+    if (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) {
+      return true;
+    }
+    const q = ring[(i + 1) % n];
+    for (let k = 0; k < 4; k += 1) {
+      if (segmentsIntersect(p, q, corners[k], corners[(k + 1) % 4])) {
+        return true;
+      }
+    }
+  }
+  for (const corner of corners) {
+    if (pointInRing(corner[0], corner[1], ring)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export interface VisibleTile {
   key: string;
   url: string;
@@ -260,6 +414,8 @@ export interface VisibleTilesOptions {
   pageZoom?: number;
   /** Device pixels per CSS pixel (window.devicePixelRatio). */
   pixelRatio?: number;
+  /** Optional region polygon in canvas pixels; tiles outside it are dropped. */
+  region?: VisibleRegion;
 }
 
 /**
@@ -281,6 +437,7 @@ export function visibleTiles(options: VisibleTilesOptions): VisibleTile[] {
     offsetY = 0,
     pageZoom = 1,
     pixelRatio = 1,
+    region,
   } = options;
   if (
     !(frameWidth > 0) ||
@@ -330,6 +487,18 @@ export function visibleTiles(options: VisibleTilesOptions): VisibleTile[] {
   const tiles: VisibleTile[] = [];
   for (let y = Math.max(0, tyMin); y <= Math.min(world - 1, tyMax); y += 1) {
     for (let x = Math.max(0, txMin); x <= Math.min(world - 1, txMax); x += 1) {
+      if (
+        region &&
+        !tileIntersectsRegion(
+          x * tileCanvas - offX,
+          y * tileCanvas - offY,
+          (x + 1) * tileCanvas - offX,
+          (y + 1) * tileCanvas - offY,
+          region,
+        )
+      ) {
+        continue;
+      }
       const fallbackUrl = layer.fallbackTileUrl?.(x, y, z);
       tiles.push({
         key: `${layer.id}:${z}:${x}:${y}`,

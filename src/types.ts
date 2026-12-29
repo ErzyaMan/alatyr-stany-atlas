@@ -210,6 +210,28 @@ export interface StanyBackdrop {
   attribution: string;
 }
 
+export interface StanyRegionBbox {
+  lonMin: number;
+  lonMax: number;
+  latMin: number;
+  latMax: number;
+}
+
+/** Region of the atlas underlay (public/data/stany-region.json): 1624 uyezd border + buffer. */
+export interface StanyRegion {
+  kind: 'stany_region_v1';
+  revision: number;
+  bufferKm: number;
+  source: {
+    uyezd: string;
+    ringPoints: number;
+    areaKm2: number;
+  };
+  areaKm2: number;
+  bbox: StanyRegionBbox;
+  ring: [number, number][];
+}
+
 export interface StanyData {
   version: number;
   backdrop: StanyBackdrop;

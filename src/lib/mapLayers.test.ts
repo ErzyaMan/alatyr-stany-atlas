@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { StanyBackdrop } from '../types';
+import type { StanyBackdrop, StanyRegion } from '../types';
 import {
   TILE_RETRY_DELAYS_MS,
   TILE_SETTLE_MS,
   availableMapLayers,
   canvasPointToLonLat,
+  maxViewZoom,
   nextTileAttempt,
   pickTileZoom,
+  regionToCanvas,
   retryTileUrl,
   tileAttemptUrl,
+  tileIntersectsRegion,
   visibleTiles,
   yandexMapsLink,
 } from './mapLayers';
@@ -70,7 +73,8 @@ describe('mapLayers', () => {
     expect(mende.title).toBe('Карта Менде 1859–1861 гг.');
     expect(mende.attribution).toBe('Карта Менде 1859–1861 гг. · © OpenStreetMap contributors');
     expect(mende.attributionUrl).toBe('https://www.openstreetmap.org/copyright');
-    expect(mende.maxZoom).toBe(13);
+    expect(mende.maxZoom).toBe(14);
+    expect(mende.nativeZoomLimit).toBe(true);
     expect(mende.yandex).toBeUndefined();
     expect(mende.tileUrl(10, 20, 5)).toBe('./stany/mende/5/10/20.avif');
     expect(mende.fallbackTileUrl?.(10, 20, 5)).toBe('./stany/mende/5/10/20.webp');
@@ -95,6 +99,7 @@ describe('mapLayers', () => {
     );
     expect(pgm.attributionUrl).toBe('https://www.openstreetmap.org/copyright');
     expect(pgm.maxZoom).toBe(13);
+    expect(pgm.nativeZoomLimit).toBe(true);
     expect(pgm.yandex).toBeUndefined();
     expect(pgm.tileUrl(10, 20, 5)).toBe('./stany/pgm/5/10/20.avif');
     expect(pgm.fallbackTileUrl?.(10, 20, 5)).toBe('./stany/pgm/5/10/20.webp');
@@ -159,7 +164,7 @@ describe('mapLayers', () => {
     const mende = layer('mende');
     expect(pickTileZoom(BACKDROP, mende, 390)).toBe(8);
     expect(pickTileZoom(BACKDROP, mende, DESKTOP_SHEET.width)).toBe(9);
-    expect(pickTileZoom(BACKDROP, mende, DESKTOP_SHEET.width, 1000)).toBe(13);
+    expect(pickTileZoom(BACKDROP, mende, DESKTOP_SHEET.width, 1000)).toBe(14);
     const tiles = visibleTiles({
       backdrop: BACKDROP,
       layer: mende,
@@ -469,6 +474,135 @@ describe('mapLayers', () => {
     );
     expect(expectedPoint.lon).toBeGreaterThan(46.23);
     expect(expectedPoint.lat).toBeLessThan(54.88);
+  });
+
+  it('caps native layers at 1:1 tile resolution and leaves remote layers at MAP_ZOOM_MAX', () => {
+    for (const id of ['osm', 'topo', 'satellite']) {
+      expect(layer(id).nativeZoomLimit).toBeUndefined();
+    }
+    expect(layer('yandex', 'key').nativeZoomLimit).toBeUndefined();
+    const mende = layer('mende');
+    const pgm = layer('pgm');
+    const sheet = DESKTOP_SHEET.width;
+    expect(maxViewZoom(BACKDROP, mende, sheet, 1, 1)).toBeCloseTo(49.8, 1);
+    expect(maxViewZoom(BACKDROP, mende, 390, 1, 1)).toBeCloseTo(94.5, 1);
+    expect(maxViewZoom(BACKDROP, mende, 390, 1, 3)).toBeCloseTo(31.5, 1);
+    expect(maxViewZoom(BACKDROP, pgm, sheet, 1, 1)).toBeCloseTo(24.9, 1);
+    expect(maxViewZoom(BACKDROP, pgm, 390, 1, 3)).toBeCloseTo(15.8, 1);
+    expect(maxViewZoom(BACKDROP, layer('osm'), 390, 1, 3)).toBe(2048);
+    expect(maxViewZoom(BACKDROP, mende, 390, 2, 1)).toBeCloseTo(47.3, 1);
+    expect(maxViewZoom(BACKDROP, mende, 0, 1, 1)).toBe(2048);
+    expect(pickTileZoom(BACKDROP, mende, sheet, 49.8, 1, 1)).toBe(14);
+    expect(pickTileZoom(BACKDROP, mende, sheet, 100, 1, 1)).toBe(14);
+    expect(pickTileZoom(BACKDROP, pgm, sheet, 24.9, 1, 1)).toBe(13);
+  });
+
+  it('projects the region polygon into canvas coordinates', () => {
+    const ring: [number, number][] = [
+      [45, 55.5],
+      [47, 55.5],
+      [47, 55.0],
+      [45, 55.0],
+    ];
+    const region: StanyRegion = {
+      kind: 'stany_region_v1',
+      revision: 1,
+      bufferKm: 10,
+      source: { uyezd: 'alatyr', ringPoints: 4, areaKm2: 0 },
+      areaKm2: 0,
+      bbox: { lonMin: 45, lonMax: 47, latMin: 55.0, latMax: 55.5 },
+      ring,
+    };
+    const canvas = regionToCanvas(region, BACKDROP);
+    expect(canvas.ring).toHaveLength(4);
+    for (let i = 0; i < ring.length; i += 1) {
+      const point = projectToCanvas(ring[i][0], ring[i][1], BACKDROP);
+      expect(canvas.ring[i][0]).toBeCloseTo(point.x, 4);
+      expect(canvas.ring[i][1]).toBeCloseTo(point.y, 4);
+    }
+    const xs = canvas.ring.map((p) => p[0]);
+    const ys = canvas.ring.map((p) => p[1]);
+    expect(canvas.xMin).toBe(Math.min(...xs));
+    expect(canvas.xMax).toBe(Math.max(...xs));
+    expect(canvas.yMin).toBe(Math.min(...ys));
+    expect(canvas.yMax).toBe(Math.max(...ys));
+  });
+
+  it('checks rectangle-polygon intersection inclusively', () => {
+    const square = [
+      [10, 10],
+      [20, 10],
+      [20, 20],
+      [10, 20],
+    ] as const;
+    const region = {
+      ring: square,
+      xMin: 10,
+      yMin: 10,
+      xMax: 20,
+      yMax: 20,
+    };
+    expect(tileIntersectsRegion(12, 12, 14, 14, region)).toBe(true);
+    expect(tileIntersectsRegion(20, 20, 30, 30, region)).toBe(true);
+    expect(tileIntersectsRegion(15, 5, 25, 15, region)).toBe(true);
+    expect(tileIntersectsRegion(-100, -100, 100, 100, region)).toBe(true);
+    expect(tileIntersectsRegion(21, 21, 30, 30, region)).toBe(false);
+    expect(tileIntersectsRegion(20.001, 12, 30, 14, region)).toBe(false);
+    expect(tileIntersectsRegion(12, 12, 14, 14, { ring: [], xMin: 0, yMin: 0, xMax: 0, yMax: 0 })).toBe(
+      false,
+    );
+  });
+
+  it('drops visible tiles outside the region polygon', () => {
+    const osm = layer('osm');
+    const cornerA = canvasPointToLonLat(1000, 1500, BACKDROP);
+    const cornerB = canvasPointToLonLat(1600, 2500, BACKDROP);
+    const ring: [number, number][] = [
+      [cornerA.lon, cornerA.lat],
+      [cornerB.lon, cornerA.lat],
+      [cornerB.lon, cornerB.lat],
+      [cornerA.lon, cornerB.lat],
+    ];
+    const region = regionToCanvas(
+      {
+        kind: 'stany_region_v1',
+        revision: 1,
+        bufferKm: 10,
+        source: { uyezd: 'alatyr', ringPoints: 4, areaKm2: 0 },
+        areaKm2: 0,
+        bbox: {
+          lonMin: Math.min(cornerA.lon, cornerB.lon),
+          lonMax: Math.max(cornerA.lon, cornerB.lon),
+          latMin: Math.min(cornerA.lat, cornerB.lat),
+          latMax: Math.max(cornerA.lat, cornerB.lat),
+        },
+        ring,
+      },
+      BACKDROP,
+    );
+    expect(region.xMin).toBeCloseTo(1000, 3);
+    expect(region.xMax).toBeCloseTo(1600, 3);
+    expect(region.yMin).toBeCloseTo(1500, 3);
+    expect(region.yMax).toBeCloseTo(2500, 3);
+    const base = {
+      backdrop: BACKDROP,
+      layer: osm,
+      frameWidth: 10000,
+      frameHeight: 10000,
+      sheetWidth: BACKDROP.width,
+      sheetHeight: BACKDROP.height,
+    };
+    const filtered = visibleTiles({ ...base, region });
+    expect(filtered).toHaveLength(20);
+    expect(filtered.every((tile) => tile.z === 11)).toBe(true);
+    expect(filtered.every((tile) => tile.x >= 1281 && tile.x <= 1284)).toBe(true);
+    expect(filtered.every((tile) => tile.y >= 643 && tile.y <= 647)).toBe(true);
+    const keys = filtered.map((tile) => tile.key);
+    expect(keys).toContain('osm:11:1281:643');
+    expect(keys).toContain('osm:11:1284:647');
+    const all = visibleTiles(base);
+    expect(all.length).toBeGreaterThan(filtered.length);
+    expect(all.length).toBe(396);
   });
 
   it('retries rate-limited tiles with a cache-busting marker after a settle delay', () => {
