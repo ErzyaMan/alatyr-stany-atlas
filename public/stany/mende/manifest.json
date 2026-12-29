@@ -2,17 +2,22 @@
  "revision": "r1624",
  "model": "deg2_17gcp_plus_manual_patch",
  "georef_sha256": "c67bf0b7eafe2901f374805f444b9f10cccb6c8cc15a358bd5a3138d8b7f8ef4",
+ "region": {
+  "file": "data/stany-region.json",
+  "sha256": "8b62be8151e60de11fff471f6a0328f684e509a1574d6450e3b5296c2e438fcb",
+  "buffer_km": 10.0
+ },
  "tile_px": 256,
  "zoom_min": 0,
- "zoom_max": 13,
+ "zoom_max": 14,
  "formats": {
   "primary": "avif",
   "fallback": "webp"
  },
  "quality": {
-  "avif": 36,
+  "avif": 55,
   "avif_speed": 8,
-  "webp": 25,
+  "webp": 40,
   "webp_method": 4
  },
  "ranges": {
@@ -99,6 +104,12 @@
    5183,
    2552,
    2663
+  ],
+  "14": [
+   10224,
+   10367,
+   5104,
+   5327
   ]
  },
  "zoom_stats": {
@@ -106,109 +117,116 @@
    "total": 1,
    "content": 1,
    "blank": 0,
-   "avif_bytes": 569,
-   "webp_bytes": 304
+   "avif_bytes": 579,
+   "webp_bytes": 284
   },
   "1": {
    "total": 1,
    "content": 1,
    "blank": 0,
-   "avif_bytes": 609,
-   "webp_bytes": 354
+   "avif_bytes": 644,
+   "webp_bytes": 338
   },
   "2": {
    "total": 1,
    "content": 1,
    "blank": 0,
-   "avif_bytes": 711,
-   "webp_bytes": 488
+   "avif_bytes": 783,
+   "webp_bytes": 478
   },
   "3": {
    "total": 2,
    "content": 1,
    "blank": 1,
-   "avif_bytes": 1370,
-   "webp_bytes": 786
+   "avif_bytes": 1531,
+   "webp_bytes": 794
   },
   "4": {
-   "total": 4,
-   "content": 2,
-   "blank": 2,
-   "avif_bytes": 2628,
-   "webp_bytes": 1728
+   "total": 2,
+   "content": 1,
+   "blank": 1,
+   "avif_bytes": 1836,
+   "webp_bytes": 1348
   },
   "5": {
-   "total": 4,
-   "content": 2,
-   "blank": 2,
-   "avif_bytes": 3553,
-   "webp_bytes": 2738
+   "total": 2,
+   "content": 1,
+   "blank": 1,
+   "avif_bytes": 3355,
+   "webp_bytes": 2424
   },
   "6": {
-   "total": 4,
-   "content": 2,
-   "blank": 2,
-   "avif_bytes": 5305,
-   "webp_bytes": 4896
+   "total": 2,
+   "content": 1,
+   "blank": 1,
+   "avif_bytes": 6985,
+   "webp_bytes": 5132
   },
   "7": {
-   "total": 6,
-   "content": 3,
-   "blank": 3,
-   "avif_bytes": 8676,
-   "webp_bytes": 7434
+   "total": 3,
+   "content": 2,
+   "blank": 1,
+   "avif_bytes": 12776,
+   "webp_bytes": 8554
   },
   "8": {
-   "total": 15,
-   "content": 9,
-   "blank": 6,
-   "avif_bytes": 25418,
-   "webp_bytes": 23036
+   "total": 9,
+   "content": 7,
+   "blank": 2,
+   "avif_bytes": 41409,
+   "webp_bytes": 28060
   },
   "9": {
-   "total": 40,
-   "content": 28,
-   "blank": 12,
-   "avif_bytes": 80576,
-   "webp_bytes": 81526
+   "total": 22,
+   "content": 20,
+   "blank": 2,
+   "avif_bytes": 124983,
+   "webp_bytes": 89320
   },
   "10": {
-   "total": 126,
-   "content": 89,
-   "blank": 37,
-   "avif_bytes": 265182,
-   "webp_bytes": 267180
+   "total": 70,
+   "content": 64,
+   "blank": 6,
+   "avif_bytes": 387608,
+   "webp_bytes": 266696
   },
   "11": {
-   "total": 504,
-   "content": 328,
-   "blank": 176,
-   "avif_bytes": 1043570,
-   "webp_bytes": 1073676
+   "total": 231,
+   "content": 207,
+   "blank": 24,
+   "avif_bytes": 1350576,
+   "webp_bytes": 952798
   },
   "12": {
-   "total": 2016,
-   "content": 1215,
-   "blank": 801,
-   "avif_bytes": 3710282,
-   "webp_bytes": 3979710
+   "total": 819,
+   "content": 717,
+   "blank": 102,
+   "avif_bytes": 4684702,
+   "webp_bytes": 3358378
   },
   "13": {
-   "total": 8064,
-   "content": 4745,
-   "blank": 3319,
-   "avif_bytes": 15399719,
-   "webp_bytes": 19515910
+   "total": 3112,
+   "content": 2691,
+   "blank": 421,
+   "avif_bytes": 19691099,
+   "webp_bytes": 15788526
+  },
+  "14": {
+   "total": 12079,
+   "content": 10406,
+   "blank": 1673,
+   "avif_bytes": 73375383,
+   "webp_bytes": 57431876
   }
  },
  "counts": {
-  "total": 10788,
-  "content": 6427,
-  "blank": 4361
+  "total": 16356,
+  "content": 14121,
+  "blank": 2235
  },
  "bytes": {
-  "avif": 20548168,
-  "webp": 24959766
+  "avif": 99684249,
+  "webp": 77935006
  },
  "attribution": "Карта Менде 1859–1861 гг. · © OpenStreetMap contributors"
 }
