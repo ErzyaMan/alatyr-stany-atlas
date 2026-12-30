@@ -131,102 +131,102 @@
    "total": 1,
    "content": 1,
    "blank": 0,
-   "avif_bytes": 783,
+   "avif_bytes": 785,
    "webp_bytes": 478
   },
   "3": {
    "total": 2,
    "content": 1,
    "blank": 1,
-   "avif_bytes": 1531,
-   "webp_bytes": 794
+   "avif_bytes": 1523,
+   "webp_bytes": 790
   },
   "4": {
    "total": 2,
    "content": 1,
    "blank": 1,
-   "avif_bytes": 1836,
-   "webp_bytes": 1348
+   "avif_bytes": 1835,
+   "webp_bytes": 1346
   },
   "5": {
    "total": 2,
    "content": 1,
    "blank": 1,
-   "avif_bytes": 3355,
-   "webp_bytes": 2424
+   "avif_bytes": 3325,
+   "webp_bytes": 2368
   },
   "6": {
    "total": 2,
    "content": 1,
    "blank": 1,
-   "avif_bytes": 6985,
-   "webp_bytes": 5132
+   "avif_bytes": 6912,
+   "webp_bytes": 5060
   },
   "7": {
    "total": 3,
    "content": 2,
    "blank": 1,
-   "avif_bytes": 12776,
-   "webp_bytes": 8554
+   "avif_bytes": 12709,
+   "webp_bytes": 8346
   },
   "8": {
    "total": 9,
    "content": 7,
    "blank": 2,
-   "avif_bytes": 41409,
-   "webp_bytes": 28060
+   "avif_bytes": 41088,
+   "webp_bytes": 27552
   },
   "9": {
    "total": 23,
    "content": 21,
    "blank": 2,
-   "avif_bytes": 131869,
-   "webp_bytes": 93944
+   "avif_bytes": 131235,
+   "webp_bytes": 93152
   },
   "10": {
    "total": 73,
-   "content": 67,
-   "blank": 6,
-   "avif_bytes": 408689,
-   "webp_bytes": 281776
+   "content": 66,
+   "blank": 7,
+   "avif_bytes": 407337,
+   "webp_bytes": 280032
   },
   "11": {
    "total": 245,
-   "content": 215,
-   "blank": 30,
-   "avif_bytes": 1408149,
-   "webp_bytes": 994060
+   "content": 213,
+   "blank": 32,
+   "avif_bytes": 1404917,
+   "webp_bytes": 991526
   },
   "12": {
    "total": 876,
-   "content": 752,
-   "blank": 124,
-   "avif_bytes": 4930506,
-   "webp_bytes": 3537168
+   "content": 747,
+   "blank": 129,
+   "avif_bytes": 4921473,
+   "webp_bytes": 3532818
   },
   "13": {
    "total": 3329,
-   "content": 2819,
-   "blank": 510,
-   "avif_bytes": 20745618,
-   "webp_bytes": 16669074
+   "content": 2812,
+   "blank": 517,
+   "avif_bytes": 20722856,
+   "webp_bytes": 16659894
   },
   "14": {
    "total": 12897,
-   "content": 10888,
-   "blank": 2009,
-   "avif_bytes": 96827350,
-   "webp_bytes": 88913438
+   "content": 10863,
+   "blank": 2034,
+   "avif_bytes": 96733161,
+   "webp_bytes": 88865316
   }
  },
  "counts": {
   "total": 17466,
-  "content": 14778,
-  "blank": 2688
+  "content": 14738,
+  "blank": 2728
  },
  "bytes": {
-  "avif": 124522079,
-  "webp": 110536872
+  "avif": 124390379,
+  "webp": 110469300
  },
  "attribution": "Карта Менде 1859–1861 гг. · © OpenStreetMap contributors"
 }
